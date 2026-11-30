@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
+import { Check, ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { send } from "@/lib/client-api";
 import { diffDays } from "@/lib/finance/dates";
-import { EVENT_KIND_LABEL, EVENT_KINDS, type EventKind, type ExamResult, type StudyEvent } from "@/lib/study/types";
+import { EVENT_KIND_LABEL, EVENT_KINDS, isAttendable, type EventKind, type ExamResult, type StudyEvent } from "@/lib/study/types";
+import { cn } from "@/lib/utils";
 import type { ISODate } from "@/types/finance";
 import { relativeDays, shortDate } from "./format";
 
@@ -27,15 +28,42 @@ const RESULT_LABEL: Record<ExamResult, string> = { aprobado: "Aprobado", desapro
 
 type CourseOpt = { id: string; name: string };
 
-/** Próximas fechas: examen, trámites, consultas, autoevaluaciones. Y los exámenes pasados sin resultado. */
-export function EventsCard({ events, courses, today, canSave }: { events: StudyEvent[]; courses: CourseOpt[]; today: ISODate; canSave: boolean }) {
+/**
+ * Próximas fechas: examen, trámites, consultas, autoevaluaciones. Y los exámenes pasados sin resultado.
+ * Exámenes, consultas y "otros" se tildan con "Voy": solo esos van al tablero, a los avisos y al ritmo.
+ */
+export function EventsCard({ events: initial, courses, today, canSave }: { events: StudyEvent[]; courses: CourseOpt[]; today: ISODate; canSave: boolean }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<StudyEvent | null>(null);
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Tildes optimistas: se descartan cuando la página trae datos nuevos.
+  const [events, setEvents] = useState(initial);
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setEvents(initial);
+  }
   const names = new Map(courses.map((c) => [c.id, c.name]));
 
-  const pendingResult = events.filter((e) => e.kind === "examen" && !e.result && e.date < today);
-  const upcoming = events.filter((e) => (e.endDate ?? e.date) >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+  async function toggleAttending(e: StudyEvent) {
+    const attending = !e.attending;
+    setEvents((list) => list.map((x) => (x.id === e.id ? { ...x, attending } : x)));
+    setError(null);
+    const r = await send(`/api/study/events/${e.id}`, "PATCH", { attending });
+    if (!r.ok) {
+      setEvents((list) => list.map((x) => (x.id === e.id ? { ...x, attending: e.attending } : x)));
+      return setError(r.error);
+    }
+    router.refresh();
+  }
+
+  const pendingResult = events.filter((e) => e.kind === "examen" && e.attending && !e.result && e.date < today);
+  const upcomingAll = events.filter((e) => (e.endDate ?? e.date) >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+  const pendingChoice = upcomingAll.filter((e) => isAttendable(e) && !e.attending).length;
+  const upcoming = onlyMine ? upcomingAll.filter((e) => !isAttendable(e) || e.attending) : upcomingAll;
   const shown = showAll ? upcoming : upcoming.slice(0, 8);
 
   return (
@@ -43,7 +71,11 @@ export function EventsCard({ events, courses, today, canSave }: { events: StudyE
       <CardHeader>
         <div>
           <CardTitle>Próximas fechas</CardTitle>
-          <CardDescription>{upcoming.length ? "Te avisamos al celular a medida que se acercan." : "No hay fechas cargadas para adelante."}</CardDescription>
+          <CardDescription>
+            {upcomingAll.length
+              ? "Tildá “Voy” en los exámenes y consultas a los que vas: solo esos aparecen en el tablero y en los avisos. Los trámites cuentan siempre."
+              : "No hay fechas cargadas para adelante."}
+          </CardDescription>
         </div>
         {canSave && (
           <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
@@ -51,6 +83,27 @@ export function EventsCard({ events, courses, today, canSave }: { events: StudyE
           </Button>
         )}
       </CardHeader>
+
+      {pendingChoice > 0 && (
+        <div className="mb-3 flex gap-1 rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Qué fechas mostrar">
+          {[
+            { id: false, label: "Todas" },
+            { id: true, label: "Solo a las que voy" },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              role="tab"
+              aria-selected={onlyMine === o.id}
+              onClick={() => setOnlyMine(o.id)}
+              className={cn("flex-1 rounded-lg px-3 py-1.5 font-medium", onlyMine === o.id ? "bg-surface text-ink shadow-sm" : "text-ink-3")}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="mb-2 text-xs text-bad">{error}</p>}
 
       {pendingResult.length > 0 && (
         <div className="mb-3 space-y-2">
@@ -65,8 +118,11 @@ export function EventsCard({ events, courses, today, canSave }: { events: StudyE
           const ongoing = e.date < today;
           const d = diffDays(today, e.date);
           const course = e.courseId ? names.get(e.courseId) : null;
+          const optional = isAttendable(e);
+          const skipped = optional && !e.attending;
           return (
-            <li key={e.id}>
+            <li key={e.id} className="flex items-start gap-2">
+              <div className={cn("min-w-0 flex-1", skipped && "opacity-55")}>
               <button type="button" className="flex w-full items-start gap-3 py-2.5 text-left disabled:cursor-default" disabled={!canSave} onClick={() => setEditing(e)}>
                 <div className="w-14 shrink-0 text-center">
                   <p className="text-[11px] uppercase text-ink-3">{shortDate(e.date).split(" ")[0]}</p>
@@ -94,6 +150,25 @@ export function EventsCard({ events, courses, today, canSave }: { events: StudyE
                 <a href={e.link} target="_blank" rel="noreferrer" className="-mt-1 mb-2 ml-[4.25rem] inline-flex items-center gap-1 text-[11px] text-accent">
                   <ExternalLink className="h-3 w-3" /> Abrir link
                 </a>
+              )}
+              </div>
+              {optional && (
+                <button
+                  type="button"
+                  disabled={!canSave}
+                  aria-pressed={e.attending}
+                  aria-label={e.attending ? `Voy a ${e.title}. Tocá para sacarlo` : `No voy a ${e.title}. Tocá si vas`}
+                  onClick={() => toggleAttending(e)}
+                  className={cn(
+                    "mt-2 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium disabled:cursor-default",
+                    e.attending ? "border-good bg-good-soft text-good" : "border-border text-ink-3 hover:bg-surface-muted",
+                  )}
+                >
+                  <span className={cn("flex h-3.5 w-3.5 items-center justify-center rounded border", e.attending ? "border-good bg-good text-white" : "border-ink-3/60")}>
+                    {e.attending && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                  </span>
+                  Voy
+                </button>
               )}
             </li>
           );
@@ -149,6 +224,7 @@ function EventEditor({ event, courses, onClose }: { event?: StudyEvent; courses:
   const [link, setLink] = useState(event?.link ?? "");
   const [notes, setNotes] = useState(event?.notes ?? "");
   const [result, setResult] = useState<ExamResult | "">(event?.result ?? "");
+  const [attending, setAttending] = useState(event?.attending ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -168,6 +244,7 @@ function EventEditor({ event, courses, onClose }: { event?: StudyEvent; courses:
       place: place.trim() || null,
       link: link.trim() || null,
       notes: notes.trim() || null,
+      attending,
       ...(event ? { result: kind === "examen" && result ? result : null } : {}),
     };
     const r = event ? await send(`/api/study/events/${event.id}`, "PATCH", body) : await send("/api/study/events", "POST", body);
@@ -234,6 +311,12 @@ function EventEditor({ event, courses, onClose }: { event?: StudyEvent; courses:
         <Field label="Notas (opcional)">
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
         </Field>
+        {isAttendable({ kind }) && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--color-good)]" checked={attending} onChange={(e) => setAttending(e.target.checked)} />
+            Voy (aparece en el tablero, los avisos y el ritmo)
+          </label>
+        )}
         {event && kind === "examen" && (
           <Field label="Resultado">
             <Select value={result} onChange={(e) => setResult(e.target.value as ExamResult | "")}>

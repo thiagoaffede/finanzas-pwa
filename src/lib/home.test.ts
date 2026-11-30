@@ -12,6 +12,7 @@ const ev = (p: Partial<StudyEvent> & Pick<StudyEvent, "id" | "kind" | "title" | 
   link: null,
   notes: null,
   result: null,
+  attending: true,
   source: "manual",
   externalCourse: null,
   ...p,

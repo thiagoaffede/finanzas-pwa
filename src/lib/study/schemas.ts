@@ -58,6 +58,8 @@ export const eventInput = z
     place: text(160).nullish(),
     link: url.nullish(),
     notes: text(1000).nullish(),
+    /** Lo que cargás a mano, por defecto, es porque vas. */
+    attending: z.boolean().default(true),
   })
   .refine((e) => !e.endDate || e.endDate >= e.date, { message: "La fecha de fin es anterior al inicio", path: ["endDate"] });
 export type EventInput = z.infer<typeof eventInput>;
@@ -73,6 +75,7 @@ export const eventPatch = z.object({
   link: url.nullable().optional(),
   notes: text(1000).nullable().optional(),
   result: z.enum(EXAM_RESULTS).nullable().optional(),
+  attending: z.boolean().optional(),
 });
 export type EventPatch = z.infer<typeof eventPatch>;
 

@@ -28,7 +28,7 @@ import { coursePace, nextExam, studyStreak, weekStart } from "@/lib/study/pace";
 import { maskIcalUrl } from "@/lib/study/ical";
 import { demoStudy } from "@/lib/study/demo";
 import { STUDY_TEMPLATES } from "@/lib/study/templates";
-import { LEVEL_LABEL } from "@/lib/study/types";
+import { LEVEL_LABEL, onAgenda } from "@/lib/study/types";
 import type { AppSettings } from "@/lib/data/repository";
 
 export const metadata: Metadata = { title: "Estudio" };
@@ -48,6 +48,8 @@ export default async function EstudioPage() {
     data = demoStudy(today);
   }
   const { courses, events, sessions, mistakes, spend, notes, tasks } = data;
+  /** Lo que cuenta para el ritmo: los exámenes a los que vas (y los plazos). */
+  const agenda = onAgenda(events);
   const active = courses.filter((c) => c.status !== "aprobado");
   const courseOpts = courses.map((c) => ({ id: c.id, name: c.name }));
   const courseBlockOpts = courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
@@ -107,8 +109,8 @@ export default async function EstudioPage() {
           <TodayCard tasks={tasks} notes={notes} courses={courseBlockOpts} today={today} canSave={canSave} />
           <EventsCard events={events} courses={courseOpts} today={today} canSave={canSave} />
           {courses.map((c) => {
-            const examDate = nextExam(events, c.id, today);
-            const exam = examDate ? (events.find((e) => e.courseId === c.id && e.kind === "examen" && e.date === examDate && !e.result) ?? null) : null;
+            const examDate = nextExam(agenda, c.id, today);
+            const exam = examDate ? (agenda.find((e) => e.courseId === c.id && e.kind === "examen" && e.date === examDate && !e.result) ?? null) : null;
             return <CourseCard key={c.id} course={c} pace={coursePace(c.blocks, today, examDate, c.reviewDays)} exam={exam} today={today} canSave={canSave} />;
           })}
           {weak.length > 0 && (

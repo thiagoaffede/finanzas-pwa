@@ -375,6 +375,11 @@ export const studyEvents = pgTable(
     place: text("place"),
     link: text("link"),
     notes: text("notes"),
+    /**
+     * Si vas a ir (exámenes y consultas). Por defecto no: solo los que tildás aparecen en el
+     * tablero, en los avisos y en el ritmo. Trámites, entregas y otros se muestran siempre.
+     */
+    attending: boolean("attending").notNull().default(false),
     /** Exámenes: "aprobado", "desaprobado" o "ausente". */
     result: text("result"),
     /** "manual" o "moodle". */

@@ -55,7 +55,7 @@ export function coursePace(blocks: StudyBlock[], today: ISODate, examDate: ISODa
     return { ...base, state: "terminado", message: msg };
   }
   const left = `${remaining === 1 ? "Queda 1 bloque" : `Quedan ${remaining} bloques`}`;
-  if (!examDate) return { ...base, state: "sin_fecha", message: `${left}. Cargá la fecha del examen para calcular el ritmo.` };
+  if (!examDate) return { ...base, state: "sin_fecha", message: `${left}. Tildá a qué examen vas (o cargá la fecha) para calcular el ritmo.` };
   if (overdue.length) {
     const o = overdue[0];
     const more = overdue.length > 1 ? ` y ${overdue.length - 1} más` : "";

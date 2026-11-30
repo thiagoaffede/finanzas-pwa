@@ -1,0 +1,1 @@
+ALTER TABLE "study_events" ADD COLUMN "attending" boolean DEFAULT false NOT NULL;

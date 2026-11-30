@@ -6,6 +6,7 @@ import { addDays } from "@/lib/finance/dates";
 import type { EventSource, StudyBlock, StudyCourse, StudyEvent, StudyMistake, StudyNote, StudySession, StudyTask } from "@/lib/study/types";
 import type { BlockInput, BlockPatch, CourseInput, CoursePatch, EventInput, EventPatch, MistakeInput, MistakePatch, NoteInput, NotePatch, SessionInput, TaskInput, TaskPatch } from "@/lib/study/schemas";
 import type { CourseTemplate, StudyTemplate } from "@/lib/study/templates";
+import type { MoodleSnapshot } from "@/lib/study/moodle-snapshot";
 
 /** Acceso a datos de la sección Estudio. */
 
@@ -491,3 +492,96 @@ export async function loadStudy(db: Db, today: ISODate) {
   return { courses, events, sessions, mistakes, spend, notes, tasks };
 }
 export type StudyData = Awaited<ReturnType<typeof loadStudy>>;
+
+// ─── Datos del aula virtual ─────────────────────────────────────────────────
+/**
+ * Aplica lo que había en Moodle (ver `moodle-snapshot.ts`) sobre los cursos cargados: si falta
+ * algún curso carga la plantilla, sube el estado de los temas (nunca lo baja), agrega los temas
+ * nuevos, las consultas del grupo y una nota con los links. Se puede tocar dos veces sin duplicar.
+ */
+export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template: StudyTemplate) {
+  const out = { coursesCreated: 0, blocksUpdated: 0, blocksAdded: 0, eventsAdded: 0, notesAdded: 0 };
+  const rank: Record<string, number> = { pendiente: 0, en_curso: 1, aprobado: 2 };
+  for (const c of snap.courses) {
+    const t = template.courses.find((x) => x.name === c.name);
+    let [course] = await db
+      .select()
+      .from(s.studyCourses)
+      .where(and(eq(s.studyCourses.name, c.name), eq(s.studyCourses.archived, false)));
+    if (!course) {
+      if (!t) continue;
+      const r = await createCourseFromTemplate(db, t);
+      out.coursesCreated++;
+      [course] = await db.select().from(s.studyCourses).where(eq(s.studyCourses.id, r.id));
+    }
+    await db.update(s.studyCourses).set({ moodleName: c.moodleName, notes: c.notes, updatedAt: new Date() }).where(eq(s.studyCourses.id, course.id));
+
+    const blocks = await db.select().from(s.studyBlocks).where(eq(s.studyBlocks.courseId, course.id));
+    let position = Math.max(0, ...blocks.map((b) => b.position));
+    for (const b of c.blocks) {
+      const cur = blocks.find((x) => x.name === b.name);
+      if (!cur) {
+        await db.insert(s.studyBlocks).values({
+          courseId: course.id,
+          position: ++position,
+          name: b.name,
+          groupName: b.group ?? null,
+          detail: b.detail ?? null,
+          status: b.status ?? "pendiente",
+          completedOn: b.status === "aprobado" ? (b.completedOn ?? snap.takenOn) : null,
+          level: b.minLevel ?? 0,
+          targetDate: b.target ?? null,
+        });
+        out.blocksAdded++;
+        continue;
+      }
+      const set: Partial<typeof s.studyBlocks.$inferInsert> = {};
+      if (b.detail && b.detail !== cur.detail) set.detail = b.detail;
+      if (b.status && rank[b.status] > (rank[cur.status] ?? 0)) {
+        set.status = b.status;
+        if (b.status === "aprobado") set.completedOn = b.completedOn ?? snap.takenOn;
+      }
+      if (b.minLevel != null && cur.level < b.minLevel) set.level = b.minLevel;
+      if (Object.keys(set).length) {
+        await db.update(s.studyBlocks).set({ ...set, updatedAt: new Date() }).where(eq(s.studyBlocks.id, cur.id));
+        out.blocksUpdated++;
+      }
+    }
+
+    if (c.events.length) {
+      const added = await db
+        .insert(s.studyEvents)
+        .values(
+          c.events.map((e) => ({
+            courseId: course.id,
+            kind: e.kind,
+            title: e.title,
+            date: e.date,
+            time: e.time ?? null,
+            place: e.place ?? null,
+            link: e.link ?? null,
+            notes: e.notes ?? null,
+            source: "plantilla",
+            externalUid: `${e.uid}:${course.id}`,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ id: s.studyEvents.id });
+      out.eventsAdded += added.length;
+    }
+    await db
+      .update(s.studyEvents)
+      .set({ notes: c.examNotes, updatedAt: new Date() })
+      .where(eq(s.studyEvents.externalUid, `${c.examUid}:${course.id}`));
+
+    const [hasNote] = await db
+      .select({ id: s.studyNotes.id })
+      .from(s.studyNotes)
+      .where(and(eq(s.studyNotes.courseId, course.id), eq(s.studyNotes.title, c.note.title)));
+    if (!hasNote) {
+      await db.insert(s.studyNotes).values({ courseId: course.id, kind: "resumen", title: c.note.title, body: c.note.html, pinned: true });
+      out.notesAdded++;
+    }
+  }
+  return out;
+}

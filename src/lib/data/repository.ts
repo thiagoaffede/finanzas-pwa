@@ -46,6 +46,8 @@ export interface AppSettings {
   moodleIcalUrl: string | null;
   /** Última sincronización con ese calendario. */
   moodleSync: MoodleSyncResult | null;
+  /** Fecha de los datos del aula virtual que ya se aplicaron (ver moodle-snapshot.ts). */
+  moodleSnapshotAt: string | null;
   /** Reparto del sueldo entre gastos necesarios, libres y ahorro (null = 55/25/20). */
   planSplit: PlanSplit | null;
 }
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   planSplit: null,
   moodleIcalUrl: null,
   moodleSync: null,
+  moodleSnapshotAt: null,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

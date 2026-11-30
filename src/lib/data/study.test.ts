@@ -171,3 +171,31 @@ describe("estudio (PGlite)", () => {
     expect((await study.listTasks(db, TODAY)).filter((t) => t.courseId === mat.id)).toEqual([]);
   });
 });
+
+describe("datos del aula virtual", () => {
+  it("aplica el estado de Moodle sin bajar lo marcado y sin duplicar", async () => {
+    const { MOODLE_SNAPSHOT } = await import("@/lib/study/moodle-snapshot");
+    const db = await freshDb();
+    // Sin cursos: carga la plantilla y aplica.
+    const first = await study.applyMoodleSnapshot(db, MOODLE_SNAPSHOT, STUDY_TEMPLATES[0]);
+    expect(first).toMatchObject({ coursesCreated: 2, blocksAdded: 4, notesAdded: 2, eventsAdded: 13 });
+    const [mat, acp] = await study.listCourses(db);
+    expect(acp.blocks.slice(0, 5).map((b) => [b.status, b.completedOn, b.level])).toEqual([
+      ["aprobado", "2026-10-08", 3],
+      ["aprobado", "2026-10-20", 3],
+      ["aprobado", "2026-10-28", 3],
+      ["aprobado", "2026-11-19", 3],
+      ["en_curso", null, 0],
+    ]);
+    expect(mat.blocks.at(-1)).toMatchObject({ name: "Cuestionario 4 · Trigonometría", position: 24 });
+    expect(mat.moodleName).toBe("MATEMÁTICA - PREPARACIÓN PARA ATI AUTOGESTIONADA");
+    const exam = (await study.listEvents(db)).find((e) => e.kind === "examen" && e.courseId === acp.id);
+    expect(exam?.notes).toContain("Confirmado");
+
+    // Lo que marcaste a mano no baja: el bloque 5 aprobado sigue aprobado.
+    await study.updateBlock(db, acp.blocks[4].id, { status: "aprobado", level: 4 }, "2026-11-30");
+    expect(await study.applyMoodleSnapshot(db, MOODLE_SNAPSHOT, STUDY_TEMPLATES[0])).toEqual({ coursesCreated: 0, blocksUpdated: 0, blocksAdded: 0, eventsAdded: 0, notesAdded: 0 });
+    expect((await study.listCourses(db))[1].blocks[4]).toMatchObject({ status: "aprobado", level: 4 });
+    expect((await study.listNotes(db)).filter((n) => n.pinned)).toHaveLength(2);
+  });
+});

@@ -20,7 +20,8 @@ import { TodayCard } from "@/components/study/organizer/today-card";
 import { minutesLabel, shortDate } from "@/components/study/format";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getSettings } from "@/lib/data/repository";
-import { loadStudy, type StudyData } from "@/lib/data/study";
+import { findStudyDuplicates, loadStudy, type StudyData } from "@/lib/data/study";
+import { DedupeCard, type DuplicateSummary } from "@/components/study/dedupe-card";
 import { refreshStaleData } from "@/lib/market/refresh";
 import { addDays, formatARS, todayAR } from "@/lib/finance";
 import { coursePace, nextExam, studyStreak, weekStart } from "@/lib/study/pace";
@@ -38,9 +39,10 @@ export default async function EstudioPage() {
   const canSave = hasDatabase();
   let data: StudyData;
   let settings: AppSettings | null = null;
+  let duplicates: DuplicateSummary | null = null;
   if (canSave) {
     const db = getDb();
-    [data, settings] = await Promise.all([loadStudy(db, today), getSettings(db)]);
+    [data, settings, duplicates] = await Promise.all([loadStudy(db, today), getSettings(db), findStudyDuplicates(db)]);
     refreshStaleData(settings, today);
   } else {
     data = demoStudy(today);
@@ -84,6 +86,7 @@ export default async function EstudioPage() {
       </PageHeader>
       {!canSave && <DemoNotice />}
 
+      {duplicates && duplicates.total > 0 && <DedupeCard summary={duplicates} />}
       {canSave && settings?.moodleSnapshotAt !== MOODLE_SNAPSHOT.version && (
         <MoodleSnapshotCard
           takenOn={MOODLE_SNAPSHOT.takenOn}

@@ -3,6 +3,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Db } from "./db-type";
 import * as study from "./study";
@@ -203,3 +204,54 @@ describe("datos del aula virtual", () => {
     expect((await study.listNotes(db)).filter((n) => n.pinned)).toHaveLength(2);
   });
 });
+
+describe("repetidos", () => {
+  it("junta cursos con el mismo nombre en mayúsculas, sus temas, fechas y notas sin perder lo marcado", async () => {
+    const db = await freshDb();
+    await study.loadTemplate(db, STUDY_TEMPLATES[0]);
+    // Lo que había armado a mano antes de cargar la plantilla.
+    const [mat] = await db.insert(schema.studyCourses).values({ name: "MATEMÁTICA", moodleName: "MATEMÁTICA" }).returning();
+    const [acp] = await db.insert(schema.studyCourses).values({ name: "ANÁLISIS Y COMPRENSIÓN DE PROBLEMAS" }).returning();
+    await db.insert(schema.studyBlocks).values([
+      { courseId: mat.id, position: 1, name: "Bloque 1: Aritmética", status: "en_curso", level: 3 },
+      { courseId: mat.id, position: 2, name: "Cierre de curso" },
+      { courseId: acp.id, position: 1, name: "Bloque 1", status: "aprobado", level: 3, completedOn: "2026-11-30" },
+      { courseId: acp.id, position: 5, name: "Bloque 5", status: "en_curso", targetDate: "2026-12-02" },
+    ]);
+    const [b1] = await db.select().from(schema.studyBlocks).where(eqName("Bloque 1"));
+    await db.insert(schema.studyEvents).values({ courseId: acp.id, kind: "examen", title: "Examen ANÁLISIS", date: "2026-12-17" });
+    await db.insert(schema.studyNotes).values([
+      { courseId: acp.id, blockId: b1.id, title: "Dudas", body: "<p>¿Qué es un dato implícito?</p>" },
+      { courseId: acp.id, blockId: b1.id, title: "Dudas", body: "<p>¿Qué es un dato implícito?</p>", pinned: true },
+    ]);
+
+    expect(await study.findStudyDuplicates(db)).toMatchObject({ courses: 2, blocks: 3, events: 1, notes: 1 });
+    await study.dedupeStudy(db);
+    expect((await study.findStudyDuplicates(db)).total).toBe(0);
+
+    const courses = await study.listCourses(db);
+    expect(courses.map((c) => c.name)).toEqual(["Matemática", "Análisis y Comprensión de Problemas"]);
+    const [m, a] = courses;
+    // "Bloque 1: Aritmética" pasa su estado y nivel a los temas 1.1 a 1.6; "Cierre de curso" se suma al final.
+    expect(m.blocks.filter((b) => b.groupName === "Bloque 1 · Aritmética").every((b) => b.status === "en_curso" && b.level === 3)).toBe(true);
+    expect(m.blocks.at(-1)).toMatchObject({ name: "Cierre de curso", position: m.blocks.length });
+    expect(a.blocks).toHaveLength(15);
+    expect(a.blocks[0]).toMatchObject({ name: "Bloque 1 · Organización del curso", status: "aprobado", level: 3, completedOn: "2026-11-30" });
+    expect(a.blocks[4]).toMatchObject({ status: "en_curso", targetDate: "2026-12-02" });
+    const exams = (await study.listEvents(db)).filter((e) => e.kind === "examen" && e.courseId === a.id);
+    expect(exams).toHaveLength(1);
+    const notes = await study.listNotes(db);
+    expect(notes).toEqual([expect.objectContaining({ courseId: a.id, blockId: a.blocks[0].id, pinned: true })]);
+  });
+
+  it("cargar la plantilla o los datos del aula reconoce el curso aunque esté en mayúsculas", async () => {
+    const db = await freshDb();
+    await db.insert(schema.studyCourses).values({ name: "MATEMÁTICA" });
+    const { MOODLE_SNAPSHOT } = await import("@/lib/study/moodle-snapshot");
+    expect((await study.applyMoodleSnapshot(db, MOODLE_SNAPSHOT, STUDY_TEMPLATES[0])).coursesCreated).toBe(1);
+    expect(await study.loadTemplate(db, STUDY_TEMPLATES[0])).toEqual({ created: 0, skipped: 2 });
+    expect(await study.listCourses(db)).toHaveLength(2);
+  });
+});
+
+const eqName = (name: string) => sql`${schema.studyBlocks.name} = ${name}`;

@@ -127,3 +127,6 @@ export interface StudyTask {
   done: boolean;
   doneOn: ISODate | null;
 }
+
+/** Título de los resúmenes por tema: "Resumen · {tema}". */
+export const SUMMARY_PREFIX = "Resumen · ";

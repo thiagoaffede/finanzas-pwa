@@ -10,6 +10,6 @@ export async function POST() {
   const { db, res } = requireDb();
   if (!db) return res;
   const result = await applyMoodleSnapshot(db, MOODLE_SNAPSHOT, STUDY_TEMPLATES[0]);
-  await saveSettings(db, { moodleSnapshotAt: MOODLE_SNAPSHOT.takenOn });
+  await saveSettings(db, { moodleSnapshotAt: MOODLE_SNAPSHOT.version });
   return json(result);
 }

@@ -13,7 +13,7 @@ import { matchesNote, noteTitle } from "@/lib/study/organizer";
 import { htmlToText } from "@/lib/study/rich-text";
 import { RichEditor } from "./rich-editor";
 import { NOTE_BODY_MAX } from "@/lib/study/schemas";
-import { NOTE_KIND_LABEL, NOTE_KINDS, type NoteKind, type StudyNote } from "@/lib/study/types";
+import { NOTE_KIND_LABEL, NOTE_KINDS, SUMMARY_PREFIX, type BlockStatus, type NoteKind, type StudyNote } from "@/lib/study/types";
 import type { CourseOpt } from "./tasks";
 
 const KIND_TONE: Record<NoteKind, "neutral" | "accent" | "good" | "warn"> = { apunte: "neutral", resumen: "accent", formula: "good", duda: "warn" };
@@ -44,7 +44,20 @@ function edited(iso: string): string {
  * Anotador: notas por materia (apuntes, resúmenes, fórmulas y dudas para la consulta).
  * Se guarda solo mientras escribís.
  */
-export function Notebook({ notes: initial, courses, canSave, initialCourse }: { notes: StudyNote[]; courses: CourseOpt[]; canSave: boolean; initialCourse?: string }) {
+export function Notebook({
+  notes: initial,
+  courses,
+  canSave,
+  initialCourse,
+  summaries,
+}: {
+  notes: StudyNote[];
+  courses: CourseOpt[];
+  canSave: boolean;
+  initialCourse?: string;
+  /** Con esto, la lista de la izquierda pasa a ser el índice de resúmenes por bloque. */
+  summaries?: SummaryCourse[];
+}) {
   const router = useRouter();
   const [notes, setNotes] = useState(initial);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -121,13 +134,13 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
     setStatus("idle");
   }
 
-  async function create() {
+  async function create(preset?: { courseId: string; blockId: string | null; title: string }) {
     if (creating) return;
     setCreating(true);
     await flush();
     setError(null);
     const courseId = course && course !== "general" ? course : null;
-    const r = await send<StudyNote>("/api/study/notes", "POST", { courseId, kind: kind || "apunte" });
+    const r = await send<StudyNote>("/api/study/notes", "POST", preset ? { ...preset, kind: "resumen" } : { courseId, kind: kind || "apunte" });
     setCreating(false);
     if (!r.ok) return setError(r.error);
     setNotes((ns) => [r.data, ...ns]);
@@ -151,7 +164,21 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-      {/* Lista */}
+      {summaries ? (
+        <SummaryIndex
+          courses={summaries}
+          notes={notes}
+          openId={openId}
+          canSave={canSave}
+          creating={creating}
+          error={open ? null : error}
+          initialCourse={initialCourse}
+          hidden={!!open}
+          onOpen={(id) => select(id)}
+          onCreate={(preset) => create(preset)}
+        />
+      ) : (
+      /* Lista */
       <Card className={cn("min-w-0 p-4", open && "hidden lg:block")}>
         <div className="mb-3 flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -159,7 +186,7 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en las notas" className="pl-8" aria-label="Buscar" />
           </div>
           {canSave && (
-            <Button size="icon" onClick={create} disabled={creating} aria-label="Nueva nota" title="Nueva nota">
+            <Button size="icon" onClick={() => create()} disabled={creating} aria-label="Nueva nota" title="Nueva nota">
               <Plus className="h-4 w-4" />
             </Button>
           )}
@@ -219,6 +246,7 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
           </ul>
         )}
       </Card>
+      )}
 
       {/* Editor */}
       {open ? (
@@ -237,7 +265,7 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
         <Card className="hidden min-h-64 items-center justify-center text-center text-sm text-ink-3 lg:flex">
           <div>
             <NotebookPen className="mx-auto mb-2 h-6 w-6" />
-            Elegí una nota o creá una nueva.
+            {summaries ? "Elegí un bloque para leer o escribir su resumen." : "Elegí una nota o creá una nueva."}
           </div>
         </Card>
       )}
@@ -348,6 +376,155 @@ function NoteEditor({
       <p className={cn("mt-1 text-right text-[10px]", note.body.length > NOTE_BODY_MAX ? "text-bad" : "text-ink-3")}>
         {note.body.length > NOTE_BODY_MAX ? "La nota es demasiado larga para guardarse: partila en dos." : `${words(note.body)} palabras`}
       </p>
+    </Card>
+  );
+}
+
+export type SummaryCourse = { id: string; name: string; blocks: { id: string; name: string; groupName: string | null; status: BlockStatus; level: number }[] };
+
+const STATUS_DOT: Record<BlockStatus, string> = { pendiente: "bg-border", en_curso: "bg-accent", aprobado: "bg-good" };
+
+/**
+ * Índice de resúmenes: cada materia con sus bloques (agrupados como en el curso) y, para cada uno,
+ * su resumen o un botón para empezarlo. Arriba de todo, el resumen general de la materia.
+ */
+function SummaryIndex({
+  courses,
+  notes,
+  openId,
+  canSave,
+  creating,
+  error,
+  initialCourse,
+  hidden,
+  onOpen,
+  onCreate,
+}: {
+  courses: SummaryCourse[];
+  notes: StudyNote[];
+  openId: string | null;
+  canSave: boolean;
+  creating: boolean;
+  error: string | null;
+  initialCourse?: string;
+  hidden: boolean;
+  onOpen: (id: string) => void;
+  onCreate: (preset: { courseId: string; blockId: string | null; title: string }) => void;
+}) {
+  const [courseId, setCourseId] = useState(courses.find((c) => c.id === initialCourse)?.id ?? courses[0]?.id ?? "");
+  const course = courses.find((c) => c.id === courseId);
+  const summaries = notes.filter((n) => n.kind === "resumen" && n.courseId === courseId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const byBlock = new Map<string, StudyNote[]>();
+  for (const n of summaries) {
+    const k = n.blockId ?? "general";
+    byBlock.set(k, [...(byBlock.get(k) ?? []), n]);
+  }
+  const done = course ? course.blocks.filter((b) => byBlock.has(b.id)).length : 0;
+  const groups: { name: string | null; blocks: SummaryCourse["blocks"] }[] = [];
+  for (const b of course?.blocks ?? []) {
+    const last = groups.at(-1);
+    if (last && last.name === b.groupName) last.blocks.push(b);
+    else groups.push({ name: b.groupName, blocks: [b] });
+  }
+
+  const row = (key: string, title: string, blockId: string | null, sub?: React.ReactNode, dot?: string) => {
+    const list = byBlock.get(key) ?? [];
+    const first = list[0];
+    return (
+      <li key={key} className="flex items-center gap-2">
+        {dot && <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} />}
+        <button
+          type="button"
+          disabled={!first && (!canSave || creating)}
+          onClick={() => (first ? onOpen(first.id) : onCreate({ courseId, blockId, title: blockId ? `${SUMMARY_PREFIX}${title}` : `Resumen general · ${course?.name ?? ""}` }))}
+          className={cn(
+            "min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left hover:bg-surface-muted disabled:opacity-60",
+            first && first.id === openId && "bg-accent-soft hover:bg-accent-soft",
+          )}
+        >
+          <span className="block truncate text-sm">{title}</span>
+          <span className="block truncate text-[11px] text-ink-3">
+            {first ? (
+              <>
+                {list.length > 1 ? `${list.length} resúmenes · ` : ""}
+                {words(first.body)} palabras · {edited(first.updatedAt)}
+              </>
+            ) : canSave ? (
+              <span className="text-accent">+ Escribir resumen</span>
+            ) : (
+              "Sin resumen"
+            )}
+            {sub}
+          </span>
+        </button>
+        {first && canSave && (
+          <button
+            type="button"
+            title="Otro resumen para este bloque"
+            aria-label={`Otro resumen para ${title}`}
+            disabled={creating}
+            onClick={() => onCreate({ courseId, blockId, title: blockId ? `${SUMMARY_PREFIX}${title}` : `Resumen general · ${course?.name ?? ""}` })}
+            className="rounded p-1 text-ink-3 hover:bg-surface-muted"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <Card className={cn("min-w-0 p-4", hidden && "hidden lg:block")}>
+      {courses.length === 0 ? (
+        <p className="py-8 text-center text-xs text-ink-3">Cargá tus cursos en Estudio para armar los resúmenes por bloque.</p>
+      ) : (
+        <>
+          <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Materia">
+            {courses.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={c.id === courseId}
+                onClick={() => setCourseId(c.id)}
+                className={cn("max-w-full truncate rounded-full px-3 py-1 text-xs", c.id === courseId ? "bg-ink text-white" : "bg-surface-muted text-ink-2 hover:bg-border")}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {course && (
+            <>
+              <div className="mb-3">
+                <div className="mb-1 flex justify-between text-[11px] text-ink-3">
+                  <span>Bloques con resumen</span>
+                  <span className="num">
+                    {done}/{course.blocks.length}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${course.blocks.length ? (done / course.blocks.length) * 100 : 0}%` }} />
+                </div>
+              </div>
+              {error && <p className="mb-2 text-xs text-bad">{error}</p>}
+              <ul className="-mx-1 mb-2">{row("general", "Resumen general de la materia", null)}</ul>
+              {groups.map((g, i) => (
+                <section key={`${g.name}-${i}`} className="mt-2">
+                  {g.name && <h3 className="mb-0.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3">{g.name}</h3>}
+                  <ul className="-mx-1">
+                    {g.blocks.map((b) => row(b.id, b.name, b.id, null, STATUS_DOT[b.status]))}
+                  </ul>
+                </section>
+              ))}
+              <p className="mt-3 flex flex-wrap gap-3 text-[10px] text-ink-3">
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-good" /> aprobado</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent" /> en curso</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-border" /> pendiente</span>
+              </p>
+            </>
+          )}
+        </>
+      )}
     </Card>
   );
 }

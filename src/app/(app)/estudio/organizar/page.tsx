@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, ListTodo, NotebookPen } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, ListTodo, NotebookPen } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
@@ -21,6 +21,7 @@ export const dynamic = "force-dynamic";
 const TABS = [
   { id: "semana", label: "Semana", icon: CalendarDays },
   { id: "tareas", label: "Tareas", icon: ListTodo },
+  { id: "resumenes", label: "Resúmenes", icon: BookOpen },
   { id: "anotador", label: "Anotador", icon: NotebookPen },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -36,7 +37,7 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
   const courseOpts = courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
   const pendingTasks = tasks.filter((t) => !t.done).length;
   const openDoubts = notes.filter((n) => n.kind === "duda" && !n.resolved).length;
-  const count: Record<Tab, number> = { semana: 0, tareas: pendingTasks, anotador: openDoubts };
+  const count: Record<Tab, number> = { semana: 0, tareas: pendingTasks, resumenes: 0, anotador: openDoubts };
 
   // Temas sin aprobar con fecha objetivo hasta dentro de una semana (y sin tarea pendiente): se ofrecen pasar a tareas.
   const withTask = new Set(tasks.filter((t) => !t.done && t.blockId).map((t) => t.blockId));
@@ -50,7 +51,7 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Organizar" description="Plan de la semana, tareas y anotador por materia.">
+      <PageHeader title="Organizar" description="Plan de la semana, tareas, resúmenes por bloque y anotador.">
         <Button asChild variant="ghost" size="sm">
           <Link href="/estudio">
             <ArrowLeft className="h-3.5 w-3.5" /> Estudio
@@ -92,6 +93,16 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
         />
       )}
       {tab === "tareas" && <TasksPanel tasks={tasks} courses={courseOpts} today={today} canSave={canSave} pendingTargets={pendingTargets} />}
+      {tab === "resumenes" && (
+        <Notebook
+          key="resumenes"
+          notes={notes}
+          courses={courseOpts}
+          canSave={canSave}
+          initialCourse={courses.some((c) => c.id === sp.materia) ? sp.materia : undefined}
+          summaries={courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name, groupName, status, level }) => ({ id, name, groupName, status, level })) }))}
+        />
+      )}
       {tab === "anotador" && <Notebook notes={notes} courses={courseOpts} canSave={canSave} initialCourse={courses.some((c) => c.id === sp.materia) ? sp.materia : undefined} />}
     </div>
   );

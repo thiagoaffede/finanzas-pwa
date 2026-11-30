@@ -178,7 +178,11 @@ describe("datos del aula virtual", () => {
     const db = await freshDb();
     // Sin cursos: carga la plantilla y aplica.
     const first = await study.applyMoodleSnapshot(db, MOODLE_SNAPSHOT, STUDY_TEMPLATES[0]);
-    expect(first).toMatchObject({ coursesCreated: 2, blocksAdded: 4, notesAdded: 2, eventsAdded: 13 });
+    expect(first).toMatchObject({ coursesCreated: 2, blocksAdded: 4, notesAdded: 2 + 11, eventsAdded: 13 });
+    // Un resumen por tema visible (6 de Matemática y 5 de ACP), atado a su tema.
+    const summaries = (await study.listNotes(db)).filter((n) => n.title.startsWith("Resumen · "));
+    expect(summaries).toHaveLength(11);
+    expect(summaries.every((n) => n.blockId && n.kind === "resumen" && !n.pinned)).toBe(true);
     const [mat, acp] = await study.listCourses(db);
     expect(acp.blocks.slice(0, 5).map((b) => [b.status, b.completedOn, b.level])).toEqual([
       ["aprobado", "2026-10-08", 3],

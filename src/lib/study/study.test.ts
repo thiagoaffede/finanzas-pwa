@@ -3,7 +3,7 @@ import { coursePace, nextExam, planTargets, studyStreak, weekStart } from "./pac
 import { guessEventKind, icsDateTime, maskIcalUrl, matchCourse, parseIcs, validIcalUrl } from "./ical";
 import { buildStudyAlert } from "./alerts";
 import { STUDY_TEMPLATES } from "./templates";
-import type { StudyBlock, StudyCourse, StudyEvent } from "./types";
+import { onAgenda, type StudyBlock, type StudyCourse, type StudyEvent } from "./types";
 
 const block = (n: number, over: Partial<StudyBlock> = {}): StudyBlock => ({
   id: `b${n}`,
@@ -31,6 +31,7 @@ const event = (over: Partial<StudyEvent>): StudyEvent => ({
   link: null,
   notes: null,
   result: null,
+  attending: true,
   source: "manual",
   externalCourse: null,
   ...over,
@@ -235,5 +236,27 @@ describe("plantillas", () => {
     expect(acp.blocks).toHaveLength(15);
     for (const c of t.courses) for (const b of c.blocks) expect(b.target! < c.events[0].date).toBe(true);
     expect(new Set(t.events.map((e) => e.uid)).size).toBe(t.events.length);
+  });
+});
+
+describe("fechas a las que vas", () => {
+  it("exámenes y consultas cuentan solo si los tildaste; plazos y otros cuentan siempre", () => {
+    const list = [
+      event({ id: "ex-si", kind: "examen", attending: true }),
+      event({ id: "ex-no", kind: "examen", attending: false }),
+      event({ id: "co-no", kind: "consulta", attending: false }),
+      event({ id: "ot-no", kind: "otro", attending: false }),
+      event({ id: "tr", kind: "tramite", attending: false }),
+      event({ id: "en", kind: "entrega", attending: false }),
+      event({ id: "au", kind: "autoevaluacion", attending: false }),
+    ];
+    expect(onAgenda(list).map((e) => e.id)).toEqual(["ex-si", "ot-no", "tr", "en", "au"]);
+  });
+
+  it("sin examen tildado, el ritmo pide que marques a cuál vas", () => {
+    const evs = onAgenda([event({ courseId: "c1", kind: "examen", date: "2026-12-17", attending: false })]);
+    const p = coursePace([block(1)], "2026-11-30", nextExam(evs, "c1", "2026-11-30"));
+    expect(p.state).toBe("sin_fecha");
+    expect(p.message).toContain("Tildá a qué examen vas");
   });
 });

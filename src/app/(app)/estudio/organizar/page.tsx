@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { onAgenda } from "@/lib/study/types";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, CalendarDays, ListTodo, NotebookPen } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -84,7 +85,7 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
 
       {tab === "semana" && (
         <WeekPlanner
-          days={buildWeek(monday, { events, courses, tasks, sessions })}
+          days={buildWeek(monday, { events: onAgenda(events), courses, tasks, sessions })}
           unplanned={unplannedTasks(tasks, monday)}
           courses={courseOpts}
           today={today}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { onAgenda } from "@/lib/study/types";
 import { Plus, TrendingUp } from "lucide-react";
 import {
   Card,
@@ -75,7 +76,7 @@ type StudySlice = { courses: StudyCourse[]; events: StudyEvent[]; tasks: StudyTa
 async function loadStudySlice(today: ISODate, demo: boolean): Promise<StudySlice> {
   if (demo || !hasDatabase()) {
     const s = demoStudy(today);
-    return { courses: s.courses, events: s.events, tasks: s.tasks, sessions: s.sessions };
+    return { courses: s.courses, events: onAgenda(s.events), tasks: s.tasks, sessions: s.sessions };
   }
   try {
     const db = getDb();
@@ -85,7 +86,8 @@ async function loadStudySlice(today: ISODate, demo: boolean): Promise<StudySlice
       listTasks(db, today),
       listSessions(db, addDays(today, -14)),
     ]);
-    return { courses, events, tasks, sessions };
+    // Solo los exámenes y consultas a los que vas (más los plazos): lo demás no llena el tablero.
+    return { courses, events: onAgenda(events), tasks, sessions };
   } catch (e) {
     console.error("[tablero] no se pudo leer Estudio", e);
     return { courses: [], events: [], tasks: [], sessions: [] };

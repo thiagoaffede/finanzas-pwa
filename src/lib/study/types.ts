@@ -60,6 +60,8 @@ export interface StudyEvent {
   link: string | null;
   notes: string | null;
   result: ExamResult | null;
+  /** Si vas a ir. Solo cuenta para los tipos de ATTENDABLE_KINDS. */
+  attending: boolean;
   source: EventSource;
   externalCourse: string | null;
 }
@@ -130,3 +132,13 @@ export interface StudyTask {
 
 /** Título de los resúmenes por tema: "Resumen · {tema}". */
 export const SUMMARY_PREFIX = "Resumen · ";
+
+/** Fechas a las que se "va" (hay que tildarlas para que cuenten). Trámites, entregas, autoevaluaciones y otros cuentan siempre. */
+export const ATTENDABLE_KINDS: readonly EventKind[] = ["examen", "consulta"];
+
+export const isAttendable = (e: Pick<StudyEvent, "kind">) => ATTENDABLE_KINDS.includes(e.kind);
+
+/** Las fechas que van al tablero, a los avisos y al ritmo: los plazos, y los encuentros que tildaste. */
+export function onAgenda<T extends Pick<StudyEvent, "kind" | "attending">>(events: T[]): T[] {
+  return events.filter((e) => !isAttendable(e) || e.attending);
+}

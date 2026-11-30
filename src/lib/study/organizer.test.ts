@@ -56,3 +56,21 @@ describe("organizador de estudio", () => {
     expect(noteTitle({ title: "", body: "" })).toBe("Sin título");
   });
 });
+
+describe("texto con formato del anotador", () => {
+  it("convierte las notas viejas en texto plano a párrafos", async () => {
+    const { toEditorHtml, isHtml } = await import("./rich-text");
+    expect(toEditorHtml("a < b\n\nfin")).toBe("<p>a &lt; b</p><p></p><p>fin</p>");
+    expect(isHtml("<h1>Hola</h1>")).toBe(true);
+    expect(isHtml("1 < 2")).toBe(false);
+  });
+
+  it("saca el texto del HTML para buscar y titular", async () => {
+    const { htmlToText } = await import("./rich-text");
+    const html = '<h1>Potencias</h1><ul><li><p><strong>a</strong><sup>n</sup> &amp; más</p></li></ul>';
+    expect(htmlToText(html)).toBe("Potencias\nan & más");
+    expect(noteTitle({ title: "", body: html })).toBe("Potencias");
+    expect(matchesNote({ title: "", body: "<p><mark>Ecuación</mark></p>" }, "ecuacion")).toBe(true);
+    expect(matchesNote({ title: "", body: "<p>strong</p>" }, "mark")).toBe(false);
+  });
+});

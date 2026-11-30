@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-const TONE = { accent: "bg-accent", good: "bg-good", warn: "bg-warn", bad: "bg-bad" } as const;
+const TONE = { accent: "bg-accent", good: "bg-good", warn: "bg-warn", bad: "bg-bad", study: "bg-series-5" } as const;
 
 export function Progress({ value, className, tone = "accent" }: { value: number; className?: string; tone?: keyof typeof TONE }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;

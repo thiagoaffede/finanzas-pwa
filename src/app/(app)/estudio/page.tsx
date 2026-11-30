@@ -84,7 +84,7 @@ export default async function EstudioPage() {
       </PageHeader>
       {!canSave && <DemoNotice />}
 
-      {canSave && settings?.moodleSnapshotAt !== MOODLE_SNAPSHOT.takenOn && (
+      {canSave && settings?.moodleSnapshotAt !== MOODLE_SNAPSHOT.version && (
         <MoodleSnapshotCard
           takenOn={MOODLE_SNAPSHOT.takenOn}
           items={[
@@ -93,6 +93,7 @@ export default async function EstudioPage() {
             "Consultas de tus grupos: ACP P6 (mar, jue y vie, 18 a 20) y Matemática M18 (4, 9, 10, 11, 14 y 16/12, 18 a 20).",
             "Examen de ACP confirmado el jueves 17/12 (presencial) y apertura de la inscripción el 15/12.",
             "Una nota fijada por curso en el anotador con cómo avanza y los links del aula.",
+            "Resúmenes de los temas visibles en el aula: Aritmética 1.1 a 1.6 y los bloques 1 a 5 de ACP (en Organizar → Resúmenes).",
           ]}
         />
       )}

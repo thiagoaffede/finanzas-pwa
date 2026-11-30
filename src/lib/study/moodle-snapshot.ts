@@ -1,5 +1,6 @@
 import type { ISODate } from "@/types/finance";
 import type { BlockStatus, EventKind } from "./types";
+import { MOODLE_SUMMARIES } from "./moodle-summaries";
 
 /**
  * Lo que había en el aula virtual (moodle-ati.uns.edu.ar) el 30/11/2026: estado de los
@@ -42,10 +43,14 @@ export interface SnapshotCourse {
   examNotes: string;
   /** Nota fija en el anotador con todo lo del aula (HTML). */
   note: { title: string; html: string };
+  /** Resumen de cada tema visible (nombre del tema → HTML). Va como nota "Resumen · {tema}". */
+  summaries?: Record<string, string>;
 }
 
 export interface MoodleSnapshot {
   takenOn: ISODate;
+  /** Cambia cuando se agrega algo, así la tarjeta vuelve a ofrecer "Aplicar". */
+  version: string;
   courses: SnapshotCourse[];
 }
 
@@ -89,6 +94,7 @@ const MAT_QUIZ = "Cuestionarios del aula (aprobás con 8/10)";
 
 export const MOODLE_SNAPSHOT: MoodleSnapshot = {
   takenOn: "2026-11-30",
+  version: "2026-11-30.2",
   courses: [
     {
       name: "Matemática",
@@ -109,6 +115,7 @@ export const MOODLE_SNAPSHOT: MoodleSnapshot = {
         `${M}/mod/resource/view.php?id=706`,
         ["2026-12-04", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-16"],
       ),
+      summaries: MOODLE_SUMMARIES["Matemática"],
       examUid: "ati2026-examen-mat",
       examNotes: "El aula de Matemática no publica la fecha del examen (al 30/11). Las ATI rinden el 17 y el 18/12: confirmá el día, el horario y el aula en ati.diread.uns.edu.ar.",
       note: {
@@ -159,6 +166,7 @@ export const MOODLE_SNAPSHOT: MoodleSnapshot = {
         ),
         { uid: "moodle2026-acp-inscripcion", kind: "tramite", title: "Abre la inscripción al examen de ACP", date: "2026-12-15", notes: "Según la distribución docente de ACP (diciembre)." },
       ],
+      summaries: MOODLE_SUMMARIES["Análisis y Comprensión de Problemas"],
       examUid: "ati2026-examen-acp",
       examNotes: "Confirmado en el aula: jueves 17/12, presencial. Horario y aula a confirmar.",
       note: {

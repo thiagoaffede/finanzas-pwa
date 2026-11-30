@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { SUMMARY_PREFIX } from "@/lib/study/types";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
 import type { ISODate } from "@/types/finance";
@@ -581,6 +582,20 @@ export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template
     if (!hasNote) {
       await db.insert(s.studyNotes).values({ courseId: course.id, kind: "resumen", title: c.note.title, body: c.note.html, pinned: true });
       out.notesAdded++;
+    }
+
+    if (c.summaries) {
+      const all = await db.select({ id: s.studyBlocks.id, name: s.studyBlocks.name }).from(s.studyBlocks).where(eq(s.studyBlocks.courseId, course.id));
+      const titles = new Set(
+        (await db.select({ title: s.studyNotes.title }).from(s.studyNotes).where(eq(s.studyNotes.courseId, course.id))).map((n) => n.title),
+      );
+      for (const [name, html] of Object.entries(c.summaries)) {
+        const block = all.find((b) => b.name === name);
+        const title = `${SUMMARY_PREFIX}${name}`;
+        if (!block || titles.has(title)) continue;
+        await db.insert(s.studyNotes).values({ courseId: course.id, blockId: block.id, kind: "resumen", title, body: html });
+        out.notesAdded++;
+      }
     }
   }
   return out;

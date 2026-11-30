@@ -92,3 +92,38 @@ export interface StudyMistake {
   description: string;
   fixed: boolean;
 }
+
+export const NOTE_KINDS = ["apunte", "resumen", "formula", "duda"] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
+  apunte: "Apunte",
+  resumen: "Resumen",
+  formula: "Fórmulas",
+  duda: "Duda",
+};
+
+export interface StudyNote {
+  id: string;
+  courseId: string | null;
+  blockId: string | null;
+  kind: NoteKind;
+  title: string;
+  body: string;
+  pinned: boolean;
+  resolved: boolean;
+  /** ISO (fecha y hora) de la última edición. */
+  updatedAt: string;
+}
+
+export interface StudyTask {
+  id: string;
+  courseId: string | null;
+  blockId: string | null;
+  title: string;
+  dueDate: ISODate | null;
+  plannedDate: ISODate | null;
+  important: boolean;
+  done: boolean;
+  doneOn: ISODate | null;
+}

@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, CalendarDays, ListTodo, NotebookPen } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { DemoNotice } from "@/components/dashboard/demo-notice";
+import { Notebook } from "@/components/study/organizer/notebook";
+import { TasksPanel } from "@/components/study/organizer/tasks-panel";
+import { WeekPlanner } from "@/components/study/organizer/week-planner";
+import { getDb, hasDatabase } from "@/lib/db";
+import { loadStudy, type StudyData } from "@/lib/data/study";
+import { addDays, todayAR } from "@/lib/finance";
+import { buildWeek, unplannedTasks } from "@/lib/study/organizer";
+import { weekStart } from "@/lib/study/pace";
+import { demoStudy } from "@/lib/study/demo";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Organizar estudio" };
+export const dynamic = "force-dynamic";
+
+const TABS = [
+  { id: "semana", label: "Semana", icon: CalendarDays },
+  { id: "tareas", label: "Tareas", icon: ListTodo },
+  { id: "anotador", label: "Anotador", icon: NotebookPen },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+export default async function OrganizarPage({ searchParams }: { searchParams: Promise<{ tab?: string; semana?: string; materia?: string }> }) {
+  const sp = await searchParams;
+  const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "semana";
+  const offset = Math.max(-26, Math.min(26, Number.parseInt(sp.semana ?? "0", 10) || 0));
+  const today = todayAR();
+  const canSave = hasDatabase();
+  const data: StudyData = canSave ? await loadStudy(getDb(), today) : demoStudy(today);
+  const { courses, events, sessions, notes, tasks } = data;
+  const courseOpts = courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
+  const pendingTasks = tasks.filter((t) => !t.done).length;
+  const openDoubts = notes.filter((n) => n.kind === "duda" && !n.resolved).length;
+  const count: Record<Tab, number> = { semana: 0, tareas: pendingTasks, anotador: openDoubts };
+
+  // Temas sin aprobar con fecha objetivo hasta dentro de una semana (y sin tarea pendiente): se ofrecen pasar a tareas.
+  const withTask = new Set(tasks.filter((t) => !t.done && t.blockId).map((t) => t.blockId));
+  const horizon = addDays(today, 7);
+  const pendingTargets = courses
+    .filter((c) => c.status === "cursando")
+    .flatMap((c) => c.blocks)
+    .filter((b) => b.status !== "aprobado" && b.targetDate && b.targetDate <= horizon && !withTask.has(b.id)).length;
+
+  const monday = addDays(weekStart(today), offset * 7);
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Organizar" description="Plan de la semana, tareas y anotador por materia.">
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/estudio">
+            <ArrowLeft className="h-3.5 w-3.5" /> Estudio
+          </Link>
+        </Button>
+      </PageHeader>
+      {!canSave && <DemoNotice />}
+
+      <nav className="flex gap-1 rounded-xl border border-border bg-surface p-1" aria-label="Secciones">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <Link
+            key={id}
+            href={`/estudio/organizar?tab=${id}`}
+            aria-current={tab === id ? "page" : undefined}
+            className={cn(
+              "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium",
+              tab === id ? "bg-ink text-white" : "text-ink-2 hover:bg-surface-muted",
+            )}
+          >
+            <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
+            <span className="truncate">{label}</span>
+            {count[id] > 0 && (
+              <span className={cn("rounded-full px-1.5 text-[10px]", tab === id ? "bg-white/20" : "bg-surface-muted")} title={id === "anotador" ? "Dudas sin resolver" : "Pendientes"}>
+                {count[id]}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "semana" && (
+        <WeekPlanner
+          days={buildWeek(monday, { events, courses, tasks, sessions })}
+          unplanned={unplannedTasks(tasks, monday)}
+          courses={courseOpts}
+          today={today}
+          offset={offset}
+          canSave={canSave}
+        />
+      )}
+      {tab === "tareas" && <TasksPanel tasks={tasks} courses={courseOpts} today={today} canSave={canSave} pendingTargets={pendingTargets} />}
+      {tab === "anotador" && <Notebook notes={notes} courses={courseOpts} canSave={canSave} initialCourse={courses.some((c) => c.id === sp.materia) ? sp.materia : undefined} />}
+    </div>
+  );
+}

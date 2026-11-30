@@ -137,7 +137,7 @@ export default async function EstudioPage() {
         </div>
 
         <div className="min-w-0 space-y-4">
-          <Pomodoro courses={courseOpts} canSave={canSave} />
+          <div id="pomodoro" className="scroll-mt-20"><Pomodoro courses={courseOpts} canSave={canSave} /></div>
           <Card>
             <CardHeader>
               <div>

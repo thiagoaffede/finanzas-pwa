@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarClock,
-  Home,
-  Plus,
-  TrendingUp,
-} from "lucide-react";
+import { Plus, TrendingUp } from "lucide-react";
 import {
   Card,
   CardDescription,
@@ -19,26 +12,23 @@ import { Progress } from "@/components/ui/progress";
 import { Stat } from "@/components/ui/stat";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
-import { buildDashboard, moneyPlan } from "@/lib/dashboard";
-import { loadFinanceContext } from "@/lib/data/context";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
-import { diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
-import type { DueBucket } from "@/types/finance";
+import { AgendaCard } from "@/components/dashboard/agenda-card";
+import { StudyToday } from "@/components/dashboard/study-today";
+import { minutesLabel } from "@/components/study/format";
+import { buildDashboard, dueItems, moneyPlan } from "@/lib/dashboard";
+import { loadFinanceContext } from "@/lib/data/context";
+import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
+import { getDb, hasDatabase } from "@/lib/db";
+import { listCourses, listEvents, listSessions, listTasks } from "@/lib/data/study";
+import { demoStudy } from "@/lib/study/demo";
+import { buildAgenda, sortAlerts, studyAlerts, studyOverview, todayTitle, type HomeAlert } from "@/lib/home";
+import type { StudyCourse, StudyEvent, StudySession, StudyTask } from "@/lib/study/types";
+import type { ISODate } from "@/types/finance";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-
-const BUCKET_TONE: Record<
-  DueBucket,
-  "bad" | "warn" | "accent" | "neutral" | "good"
-> = {
-  overdue: "bad",
-  today: "bad",
-  next3: "warn",
-  week: "accent",
-  later: "neutral",
-  paid: "good",
-};
 
 const STATUS_COPY = {
   ok: { label: "Vas bien", tone: "good" as const },
@@ -54,9 +44,59 @@ const INCOME_HINT = {
   "sin datos": "cargalo en Configuración",
 } as const;
 
+const ALERT_STYLE = {
+  bad: "bg-bad-soft text-bad",
+  warn: "bg-warn-soft text-warn",
+  accent: "bg-accent-soft text-accent",
+  good: "bg-good-soft text-good",
+  neutral: "bg-surface-muted text-ink",
+} as const;
+
+/** Las primeras van a la vista; el resto, detrás de "Ver más". */
+const ALERTS_SHOWN = 5;
+
+function AlertItem({ a }: { a: HomeAlert }) {
+  const inner = (
+    <>
+      <p className="font-medium">{a.title}</p>
+      <p className={cn("text-xs", a.tone === "neutral" ? "text-ink-2" : "opacity-90")}>{a.text}</p>
+    </>
+  );
+  return (
+    <li className={cn("rounded-xl p-3", ALERT_STYLE[a.tone])}>
+      {a.href ? <Link href={a.href} className="block">{inner}</Link> : inner}
+    </li>
+  );
+}
+
+type StudySlice = { courses: StudyCourse[]; events: StudyEvent[]; tasks: StudyTask[]; sessions: StudySession[] };
+
+/** Lo de estudio que usa el tablero. Si falla (por ejemplo, falta una migración), el tablero de plata sigue andando. */
+async function loadStudySlice(today: ISODate, demo: boolean): Promise<StudySlice> {
+  if (demo || !hasDatabase()) {
+    const s = demoStudy(today);
+    return { courses: s.courses, events: s.events, tasks: s.tasks, sessions: s.sessions };
+  }
+  try {
+    const db = getDb();
+    const [courses, events, tasks, sessions] = await Promise.all([
+      listCourses(db),
+      listEvents(db, { from: addDays(today, -60) }),
+      listTasks(db, today),
+      listSessions(db, addDays(today, -14)),
+    ]);
+    return { courses, events, tasks, sessions };
+  } catch (e) {
+    console.error("[tablero] no se pudo leer Estudio", e);
+    return { courses: [], events: [], tasks: [], sessions: [] };
+  }
+}
+
 export default async function DashboardPage() {
-  const ctx = await loadFinanceContext(todayAR());
+  const today = todayAR();
+  const ctx = await loadFinanceContext(today);
   const d = buildDashboard(ctx);
+  const study = await loadStudySlice(ctx.today, ctx.demo);
   const plan = ctx.netIncomeCents > 0 ? moneyPlan(ctx).plan : null;
   const planTip = plan?.tips.find((t) => t.tone !== "good") ?? null;
   const toSave = plan?.blocks.find((b) => b.key === "savings")?.plannedCents ?? 0;
@@ -69,13 +109,84 @@ export default async function DashboardPage() {
       ? 1 - Math.max(0, s.remainingCents) / s.availableMonthCents
       : 1;
 
+  // Estudio
+  const overview = studyOverview(study.courses, study.events, study.tasks, study.sessions, ctx.today);
+  const courseOpts = study.courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
+
+  // Agenda: los próximos 7 días, plata y estudio juntos.
+  const due = dueItems(ctx);
+  const nextMonth = addMonths(ctx.month, 1);
+  const agenda = buildAgenda({
+    today: ctx.today,
+    due,
+    laterInstallments: ctx.installments.filter((i) => i.month === nextMonth),
+    salary: d.nextIncome?.salary ?? null,
+    sac: d.nextIncome?.sac ?? null,
+    rentChange: d.nextRent ? { date: d.nextRent.date, increasePct: d.nextRent.increasePct } : null,
+    events: study.events,
+    tasks: study.tasks,
+  });
+  const weekEnd = addDays(ctx.today, 6);
+  const laterDue = due.filter((i) => !i.paid && i.dueDate > weekEnd);
+  const laterCents = laterDue.reduce((a, i) => a + i.amountCents, 0);
+
+  // Para revisar: plata y estudio en una sola lista, lo urgente primero.
+  const alerts: HomeAlert[] = [
+    ...studyAlerts(overview, study.events, study.tasks, ctx.today),
+    ...d.anomalies.map((a) => ({ id: `anom-${a.label}`, tone: "warn" as const, title: `${a.label} viene alta`, text: a.reason })),
+    ...d.budget.rows
+      .filter((r) => r.status !== "ok")
+      .map((r) => ({
+        id: `budget-${r.category}`,
+        tone: r.status === "over" ? ("bad" as const) : ("warn" as const),
+        title: r.status === "over" ? `Te pasaste en ${r.category}` : `${r.category}: ${Math.round(r.pct * 100)} % del presupuesto`,
+        text: `${formatARS(r.spentCents)} de ${formatARS(r.limitCents)}${r.remainingCents > 0 ? ` · quedan ${formatARS(r.remainingCents)}` : ""}`,
+        href: "/presupuesto",
+      })),
+    ...(planTip ? [{ id: "plan", tone: planTip.tone === "bad" ? ("bad" as const) : ("warn" as const), title: planTip.title, text: planTip.text, href: "/plan" }] : []),
+    ...(d.nextRent
+      ? [{
+          id: "rent",
+          tone: "neutral" as const,
+          title: `Aumento de alquiler el ${dateLabel(d.nextRent.date)}`,
+          text: `${formatARS(d.nextRent.currentCents)} → ${formatARS(d.nextRent.newCents)} (+${formatPct(d.nextRent.increasePct)})${d.nextRent.projected ? " · proyectado" : ""}`,
+          href: "/sueldo-alquiler",
+        }]
+      : []),
+    ...(d.cashflow.bottlenecks.length
+      ? [{
+          id: "bottleneck",
+          tone: "bad" as const,
+          title: `${d.cashflow.bottlenecks.length === 1 ? "Mes ajustado" : "Meses ajustados"}: ${d.cashflow.bottlenecks.map(monthLabel).join(", ")}`,
+          text: "Revisá el flujo de caja en Planificación.",
+          href: "/planificacion",
+        }]
+      : []),
+    ...(backupDue
+      ? [{
+          id: "backup",
+          tone: "neutral" as const,
+          title: lastBackup ? `Tu último backup es del ${dateLabel(lastBackup)}` : "Todavía no bajaste un backup",
+          text: "Bajá una copia de tus datos por las dudas: es un toque.",
+          href: "/backup",
+        }]
+      : []),
+  ];
+  const sortedAlerts = sortAlerts(alerts);
+
   return (
     <div className="space-y-6">
       {ctx.demo ? <DemoNotice /> : <SetupNotice ctx={ctx} />}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div>
+        <p className="text-xs text-ink-3">{todayTitle(ctx.today)}</p>
+        <h1 className="text-2xl font-bold tracking-tight">Tu día</h1>
+      </div>
+
+      {/* Las dos preguntas del día: cuánto puedo gastar y qué tengo que estudiar */}
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* Cuánto puedo gastar */}
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0">
           <CardHeader>
             <div>
               <CardTitle>Cuánto podés gastar hoy</CardTitle>
@@ -121,7 +232,7 @@ export default async function DashboardPage() {
                   ? `Te quedan ${formatARS(Math.max(0, s.remainingCents))} libres después de vencimientos${s.goalContributionsCents ? " y objetivos" : ""}`
                   : `Usaste ${formatPct(used, 0)} de tu margen variable del mes (${formatARS(s.availableMonthCents)})`}
               </p>
-              <div className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
+              <div className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 xl:grid-cols-4">
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
@@ -188,147 +299,46 @@ export default async function DashboardPage() {
           )}
         </Card>
 
-        {/* Alertas */}
-        <Card>
+        <StudyToday overview={overview} courses={courseOpts} today={ctx.today} canSave={!ctx.demo && hasDatabase()} />
+      </div>
+
+      {/* Agenda única + alertas */}
+      <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
+        <AgendaCard days={agenda} today={ctx.today} laterCount={laterDue.length} laterCents={laterCents} />
+
+        <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Alertas</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-ink-3" />
+            <div>
+              <CardTitle>Para revisar</CardTitle>
+              <CardDescription>Plata y estudio juntos, lo urgente primero</CardDescription>
+            </div>
           </CardHeader>
-          <ul className="space-y-3 text-sm">
-            {d.anomalies.map((a) => (
-              <li
-                key={a.label}
-                className="rounded-xl bg-warn-soft p-3 text-warn"
-              >
-                <p className="font-medium">{a.label} viene alta</p>
-                <p className="text-xs opacity-90">{a.reason}</p>
-              </li>
+          <ul className="space-y-2.5 text-sm">
+            {sortedAlerts.slice(0, ALERTS_SHOWN).map((a) => (
+              <AlertItem key={a.id} a={a} />
             ))}
-            {d.budget.rows
-              .filter((r) => r.status !== "ok")
-              .map((r) => (
-                <li key={`b-${r.category}`} className={`rounded-xl p-3 ${r.status === "over" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>
-                  <Link href="/presupuesto" className="block">
-                    <p className="font-medium">
-                      {r.status === "over" ? `Te pasaste en ${r.category}` : `${r.category}: ${Math.round(r.pct * 100)} % del presupuesto`}
-                    </p>
-                    <p className="num text-xs opacity-90">
-                      {formatARS(r.spentCents)} de {formatARS(r.limitCents)}
-                      {r.remainingCents > 0 ? ` · quedan ${formatARS(r.remainingCents)}` : ""}
-                    </p>
-                  </Link>
-                </li>
-              ))}
-            {planTip && (
-              <li className={`rounded-xl p-3 ${planTip.tone === "bad" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}>
-                <Link href="/plan" className="block">
-                  <p className="font-medium">{planTip.title}</p>
-                  <p className="text-xs opacity-90">{planTip.text}</p>
-                </Link>
-              </li>
-            )}
-            {d.nextRent && (
-              <li className="rounded-xl bg-surface-muted p-3">
-                <p className="flex items-center gap-2 font-medium">
-                  <Home className="h-4 w-4 text-ink-3" /> Aumento de alquiler el{" "}
-                  {dateLabel(d.nextRent.date)}
-                </p>
-                <p className="num text-xs text-ink-2">
-                  {formatARS(d.nextRent.currentCents)} →{" "}
-                  {formatARS(d.nextRent.newCents)} (+
-                  {formatPct(d.nextRent.increasePct)})
-                  {d.nextRent.projected && " · proyectado"}
-                </p>
-              </li>
-            )}
-            {d.cashflow.bottlenecks.length > 0 && (
-              <li className="rounded-xl bg-bad-soft p-3 text-bad">
-                <p className="font-medium">
-                  {d.cashflow.bottlenecks.length === 1
-                    ? "Mes ajustado"
-                    : "Meses ajustados"}
-                  : {d.cashflow.bottlenecks.map(monthLabel).join(", ")}
-                </p>
-                <p className="text-xs opacity-90">
-                  Revisá el flujo de caja en Planificación.
-                </p>
-              </li>
-            )}
-            {backupDue && (
-              <li className="rounded-xl bg-surface-muted p-3">
-                <Link href="/backup" className="block">
-                  <p className="font-medium">{lastBackup ? `Tu último backup es del ${dateLabel(lastBackup)}` : "Todavía no bajaste un backup"}</p>
-                  <p className="text-xs text-ink-2">Bajá una copia de tus datos por las dudas: es un toque.</p>
-                </Link>
-              </li>
-            )}
-            {d.anomalies.length === 0 &&
-              !backupDue &&
-              !d.nextRent &&
-              !d.budget.rows.some((r) => r.status !== "ok") &&
-              d.cashflow.bottlenecks.length === 0 && (
-                <li className="text-ink-3">Nada para revisar.</li>
-              )}
+            {sortedAlerts.length === 0 && <li className="text-ink-3">Nada para revisar.</li>}
           </ul>
+          {sortedAlerts.length > ALERTS_SHOWN && (
+            <details className="group mt-2.5">
+              <summary className="cursor-pointer list-none text-xs text-accent hover:underline group-open:mb-2.5">
+                <span className="group-open:hidden">Ver {sortedAlerts.length - ALERTS_SHOWN} más</span>
+                <span className="hidden group-open:inline">Ver menos</span>
+              </summary>
+              <ul className="space-y-2.5 text-sm">
+                {sortedAlerts.slice(ALERTS_SHOWN).map((a) => (
+                  <AlertItem key={a.id} a={a} />
+                ))}
+              </ul>
+            </details>
+          )}
         </Card>
       </div>
 
+      {/* Mediano plazo */}
       <div className="grid gap-4 lg:grid-cols-3">
-        {/* Semáforo de vencimientos */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Vencimientos</CardTitle>
-            <CalendarClock className="h-4 w-4 text-ink-3" />
-          </CardHeader>
-          <div className="space-y-4">
-            {d.due.length === 0 && (
-              <p className="text-sm text-ink-3">
-                No hay vencimientos cargados.
-              </p>
-            )}
-            {d.due.map((g) => (
-              <div key={g.bucket}>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <Badge tone={BUCKET_TONE[g.bucket]}>{g.label}</Badge>
-                  {g.items.length > 1 && (
-                    <span className="num text-xs text-ink-3">
-                      {formatARS(g.totalCents)}
-                    </span>
-                  )}
-                </div>
-                <ul className="divide-y divide-border">
-                  {g.items.map((i) => (
-                    <li
-                      key={i.id}
-                      className="flex items-center justify-between py-1.5 text-sm"
-                    >
-                      {i.kind === "card" && !i.paid ? (
-                        <Link href="/presupuesto" className="text-accent hover:underline">
-                          {i.label}
-                        </Link>
-                      ) : (
-                        <span className={i.paid ? "text-ink-3 line-through" : ""}>
-                          {i.label}
-                        </span>
-                      )}
-                      <span className="num text-ink-2">
-                        {formatARS(i.amountCents)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <Button asChild variant="ghost" size="sm" className="mt-3 w-full">
-            <Link href="/movimientos">
-              Ver todos <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </Card>
-
         {/* Cashflow */}
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <div>
               <CardTitle>Flujo de caja, próximos 6 meses</CardTitle>
@@ -348,35 +358,59 @@ export default async function DashboardPage() {
             }))}
           />
         </Card>
-      </div>
 
-      {/* Objetivos */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Objetivos</CardTitle>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/planificacion">Planificar</Link>
-          </Button>
-        </CardHeader>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {d.goals.length === 0 && (
-            <p className="text-sm text-ink-3">
-              Todavía no tenés objetivos de ahorro.
-            </p>
-          )}
-          {d.goals.map((g) => (
-            <div key={g.id}>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                <span className="font-medium">{g.name}</span>
-                <span className="num text-xs text-ink-3">
-                  {formatARS(g.savedCents)} de {formatARS(g.targetCents)}
-                </span>
-              </div>
-              <Progress value={g.savedCents / g.targetCents} />
+
+        <Card className="min-w-0">
+          <CardHeader>
+            <div>
+              <CardTitle>Cómo venís</CardTitle>
+              <CardDescription>Estudio de la semana y tus objetivos de ahorro</CardDescription>
             </div>
-          ))}
-        </div>
-      </Card>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/planificacion">Planificar</Link>
+            </Button>
+          </CardHeader>
+          <div className="space-y-4">
+            {study.courses.length > 0 && (
+              <Link href="/estudio" className="block">
+                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                  <span className="font-medium">Estudio esta semana</span>
+                  <span className="num text-xs text-ink-3">
+                    {minutesLabel(overview.weekMinutes)}
+                    {overview.lastWeekMinutes > 0 && ` · la anterior ${minutesLabel(overview.lastWeekMinutes)}`}
+                  </span>
+                </div>
+                <Progress
+                  tone="study"
+                  value={overview.lastWeekMinutes > 0 ? overview.weekMinutes / overview.lastWeekMinutes : overview.weekMinutes > 0 ? 1 : 0}
+                />
+                <p className="mt-1.5 text-xs text-ink-3">
+                  {overview.streak > 1 ? `${overview.streak} días seguidos estudiando` : overview.lastWeekMinutes > 0 ? "La barra compara con la semana pasada" : "Usá el pomodoro y se suma solo"}
+                </p>
+              </Link>
+            )}
+            {d.goals.length === 0 && (
+              <p className="text-sm text-ink-3">Todavía no tenés objetivos de ahorro.</p>
+            )}
+            {d.goals.slice(0, 3).map((g) => (
+              <div key={g.id}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                  <span className="truncate font-medium">{g.name}</span>
+                  <span className="num shrink-0 text-xs text-ink-3">
+                    {formatARS(g.savedCents)} de {formatARS(g.targetCents)}
+                  </span>
+                </div>
+                <Progress value={g.savedCents / g.targetCents} />
+              </div>
+            ))}
+            {d.goals.length > 3 && (
+              <Link href="/planificacion" className="block text-xs text-accent hover:underline">
+                Ver los {d.goals.length - 3} restantes
+              </Link>
+            )}
+          </div>
+        </Card>
+      </div>
 
       <Link
         href="/movimientos?nuevo=1"

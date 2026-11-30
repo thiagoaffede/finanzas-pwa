@@ -9,6 +9,7 @@ import type { Db } from "./db-type";
 import * as study from "./study";
 import { saveSettings, getSettings, createTransaction } from "./repository";
 import { STUDY_TEMPLATES } from "@/lib/study/templates";
+import { eventInput } from "@/lib/study/schemas";
 import { importIcs, syncMoodleCalendar } from "@/lib/study/moodle-sync";
 import { createBackup, restoreBackup, parseBackup } from "@/lib/backup";
 
@@ -65,6 +66,26 @@ describe("estudio (PGlite)", () => {
     const [, acp] = await study.listCourses(db);
     await study.setBlockTargets(db, [{ id: acp.blocks[0].id, targetDate: "2026-12-01" }]);
     expect((await study.listBlocks(db, acp.id))[0].targetDate).toBe("2026-12-01");
+  });
+
+  it("asistencia: lo importado arranca sin tildar, lo cargado a mano sí, y el tilde sobrevive a la sincronización", async () => {
+    const plantilla = (await study.listEvents(db)).filter((e) => e.source === "plantilla");
+    expect(plantilla.length).toBeGreaterThan(0);
+    expect(plantilla.every((e) => e.attending === false)).toBe(true);
+
+    const manual = await study.createEvent(db, eventInput.parse({ kind: "consulta", title: "Consulta con Ftulis", date: "2026-12-04", time: "18:00" }));
+    expect(manual.attending).toBe(true);
+    expect((await study.updateEvent(db, manual.id, { attending: false }))?.attending).toBe(false);
+
+    const text = ics([vevent("att-1", "Consulta virtual ACP", "20261204T210000Z")]);
+    await importIcs(db, text, TODAY);
+    const imported = (await study.listEvents(db)).find((e) => e.title === "Consulta virtual ACP")!;
+    expect(imported.attending).toBe(false);
+    await study.updateEvent(db, imported.id, { attending: true });
+    await importIcs(db, ics([vevent("att-1", "Consulta virtual ACP (cambió)", "20261204T210000Z")]), TODAY);
+    expect((await study.listEvents(db)).find((e) => e.id === imported.id)).toMatchObject({ title: "Consulta virtual ACP (cambió)", attending: true });
+    await study.deleteEvent(db, imported.id);
+    await study.deleteEvent(db, manual.id);
   });
 
   it("importa un .ics: asocia el curso, no duplica y no borra lo que falta", async () => {

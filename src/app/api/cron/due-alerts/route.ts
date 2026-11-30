@@ -13,6 +13,7 @@ import { getSettings } from "@/lib/data/repository";
 import { listCourses, listEvents } from "@/lib/data/study";
 import { syncMoodleCalendar } from "@/lib/study/moodle-sync";
 import { buildStudyAlert } from "@/lib/study/alerts";
+import { onAgenda } from "@/lib/study/types";
 import { addDays } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
   if (!pushConfigured()) return json({ indices, scales, moodle, skipped: "sin claves VAPID" });
 
   const studyAlert = await Promise.all([listCourses(db), listEvents(db, { from: addDays(today, -1) })])
-    .then(([courses, events]) => buildStudyAlert(courses, events, today))
+    .then(([courses, events]) => buildStudyAlert(courses, onAgenda(events), today))
     .catch(() => null);
   const study = studyAlert ? { alert: studyAlert.title, ...(await sendToAll(db, studyAlert)) } : "nada que avisar";
 

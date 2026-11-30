@@ -31,7 +31,7 @@ export function demoStudy(today: ISODate) {
       };
     }),
   }));
-  const base = { time: null, place: null, link: null, result: null, externalCourse: null } as const;
+  const base = { time: null, place: null, link: null, result: null, externalCourse: null, attending: true } as const;
   const events: StudyEvent[] = [
     ...t.events.map((e, i) => ({ ...base, id: `demo-e${i}`, courseId: null, kind: e.kind, title: e.title, date: e.date, endDate: e.endDate ?? null, notes: e.notes ?? null, source: "plantilla" as const })),
     ...t.courses.flatMap((c, ci) =>

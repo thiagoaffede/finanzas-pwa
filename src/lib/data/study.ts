@@ -40,6 +40,7 @@ const toEvent = (e: EventRow): StudyEvent => ({
   link: e.link,
   notes: e.notes,
   result: e.result as StudyEvent["result"],
+  attending: e.attending,
   source: e.source as StudyEvent["source"],
   externalCourse: e.externalCourse,
 });
@@ -73,7 +74,7 @@ export async function createCourse(db: Db, input: CourseInput) {
     .returning();
   const names = Array.from({ length: input.blocks }, (_, i) => `Bloque ${i + 1}`);
   if (names.length) await db.insert(s.studyBlocks).values(names.map((name, i) => ({ courseId: course.id, position: i + 1, name })));
-  if (input.examDate) await db.insert(s.studyEvents).values({ courseId: course.id, kind: "examen", title: `Examen ${input.name}`, date: input.examDate });
+  if (input.examDate) await db.insert(s.studyEvents).values({ courseId: course.id, kind: "examen", title: `Examen ${input.name}`, date: input.examDate, attending: true });
   return course;
 }
 
@@ -216,6 +217,7 @@ export async function createEvent(db: Db, input: EventInput) {
       place: input.place ?? null,
       link: input.link ?? null,
       notes: input.notes ?? null,
+      attending: input.attending,
     })
     .returning();
   return toEvent(row);

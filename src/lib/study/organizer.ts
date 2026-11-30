@@ -1,5 +1,6 @@
 import type { ISODate } from "@/types/finance";
 import { addDays } from "@/lib/finance/dates";
+import { htmlToText } from "./rich-text";
 import type { StudyBlock, StudyEvent, StudyNote, StudyTask } from "./types";
 
 /** Día en que una tarea "cae": el que planificaste o, si no, la fecha límite. */
@@ -85,7 +86,7 @@ export function buildWeek(
 export function matchesNote(n: Pick<StudyNote, "title" | "body">, query: string): boolean {
   const q = fold(query.trim());
   if (!q) return true;
-  return fold(`${n.title}\n${n.body}`).includes(q);
+  return fold(`${n.title}\n${htmlToText(n.body)}`).includes(q);
 }
 
 const fold = (s: string) =>
@@ -97,7 +98,7 @@ const fold = (s: string) =>
 /** Título para mostrar: el que tiene o la primera línea del texto. */
 export function noteTitle(n: Pick<StudyNote, "title" | "body">): string {
   if (n.title.trim()) return n.title.trim();
-  const first = n.body.split("\n").find((l) => l.trim());
+  const first = htmlToText(n.body).split("\n").find((l) => l.trim());
   return first ? first.trim().slice(0, 80) : "Sin título";
 }
 

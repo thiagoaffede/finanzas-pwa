@@ -99,7 +99,8 @@ export const mistakePatch = z.object({
 });
 export type MistakePatch = z.infer<typeof mistakePatch>;
 
-export const NOTE_BODY_MAX = 20_000;
+/** El texto va como HTML (con formato), por eso el margen es amplio. */
+export const NOTE_BODY_MAX = 200_000;
 
 export const noteInput = z.object({
   courseId: z.string().uuid().nullish(),

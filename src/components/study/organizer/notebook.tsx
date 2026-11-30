@@ -10,6 +10,8 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { send } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 import { matchesNote, noteTitle } from "@/lib/study/organizer";
+import { htmlToText } from "@/lib/study/rich-text";
+import { RichEditor } from "./rich-editor";
 import { NOTE_BODY_MAX } from "@/lib/study/schemas";
 import { NOTE_KIND_LABEL, NOTE_KINDS, type NoteKind, type StudyNote } from "@/lib/study/types";
 import type { CourseOpt } from "./tasks";
@@ -24,6 +26,8 @@ const KIND_FILTERS: { v: NoteKind | ""; l: string }[] = [
 ];
 
 type Patch = Partial<Pick<StudyNote, "courseId" | "blockId" | "kind" | "title" | "body" | "pinned" | "resolved">>;
+
+const words = (body: string) => htmlToText(body).split(/\s+/).filter(Boolean).length;
 
 /** "hace 5 min", "ayer 18:20", "12/11". */
 function edited(iso: string): string {
@@ -207,7 +211,7 @@ export function Notebook({ notes: initial, courses, canSave, initialCourse }: { 
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-ink-3">
                     {n.courseId ? (courseName.get(n.courseId) ?? "General") : "General"} · {edited(n.updatedAt)}
-                    {n.body && n.title.trim() && ` · ${n.body.replace(/\s+/g, " ").slice(0, 60)}`}
+                    {n.body && n.title.trim() && ` · ${htmlToText(n.body).replace(/\s+/g, " ").slice(0, 60)}`}
                   </p>
                 </button>
               </li>
@@ -261,14 +265,6 @@ function NoteEditor({
   onDelete: () => void;
 }) {
   const course = courses.find((c) => c.id === note.courseId);
-  const area = useRef<HTMLTextAreaElement>(null);
-  // El área de texto crece con lo que escribís.
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.max(el.scrollHeight, 280)}px`;
-  }, [note.body]);
 
   return (
     <Card className="min-w-0 p-4">
@@ -337,24 +333,20 @@ function NoteEditor({
         aria-label="Título"
         className="mb-2 w-full min-w-0 border-0 bg-transparent p-0 text-lg font-semibold text-ink placeholder:text-ink-3 focus:outline-none"
       />
-      <textarea
-        ref={area}
+      <RichEditor
         value={note.body}
-        onChange={(e) => onChange({ body: e.target.value })}
+        onChange={(html) => onChange({ body: html })}
         readOnly={!canSave}
-        maxLength={NOTE_BODY_MAX}
         placeholder={
           note.kind === "duda"
             ? "Contexto: qué ejercicio, qué probaste, dónde te trabaste. Después anotá la respuesta de la tutoría."
             : note.kind === "formula"
-              ? "Una fórmula o propiedad por línea."
+              ? "Una fórmula o propiedad por línea. Usá x² y x₁ de la barra para exponentes y subíndices."
               : "Escribí acá. Se guarda solo."
         }
-        aria-label="Texto de la nota"
-        className="min-h-[280px] w-full resize-none rounded-xl border border-border bg-surface p-3 text-sm leading-relaxed focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
       />
-      <p className="mt-1 text-right text-[10px] text-ink-3">
-        {note.body.length.toLocaleString("es-AR")} / {NOTE_BODY_MAX.toLocaleString("es-AR")}
+      <p className={cn("mt-1 text-right text-[10px]", note.body.length > NOTE_BODY_MAX ? "text-bad" : "text-ink-3")}>
+        {note.body.length > NOTE_BODY_MAX ? "La nota es demasiado larga para guardarse: partila en dos." : `${words(note.body)} palabras`}
       </p>
     </Card>
   );

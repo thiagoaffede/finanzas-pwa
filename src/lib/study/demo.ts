@@ -1,7 +1,7 @@
 import type { ISODate } from "@/types/finance";
 import { addDays } from "@/lib/finance/dates";
 import { STUDY_TEMPLATES } from "./templates";
-import type { StudyCourse, StudyEvent, StudyMistake, StudySession } from "./types";
+import type { StudyCourse, StudyEvent, StudyMistake, StudyNote, StudySession, StudyTask } from "./types";
 
 /** Datos de ejemplo para ver la sección sin base de datos (los ATI de la UNS a medio camino). */
 export function demoStudy(today: ISODate) {
@@ -50,5 +50,17 @@ export function demoStudy(today: ISODate) {
     { id: "demo-m1", courseId: "demo-c0", blockId: "demo-c0-b2", date: addDays(today, -3), description: "Distribuí mal el signo en −(a − b)²", fixed: false },
     { id: "demo-m2", courseId: "demo-c1", blockId: null, date: addDays(today, -5), description: "Usé un dato implícito que el enunciado no daba", fixed: true },
   ];
-  return { courses, events, sessions, mistakes, spend: [{ date: addDays(today, -4), amountCents: 1_250_000, description: "Fotocopias cuadernillo" }] };
+  const at = new Date(`${today}T12:00:00-03:00`).toISOString();
+  const notes: StudyNote[] = [
+    { id: "demo-n1", courseId: "demo-c0", blockId: null, kind: "formula", title: "Propiedades de potencias", body: "aⁿ · aᵐ = aⁿ⁺ᵐ\naⁿ : aᵐ = aⁿ⁻ᵐ\n(aⁿ)ᵐ = aⁿ·ᵐ\na⁰ = 1 (a ≠ 0)\na⁻ⁿ = 1/aⁿ", pinned: true, resolved: false, updatedAt: at },
+    { id: "demo-n2", courseId: "demo-c0", blockId: null, kind: "duda", title: "¿Cuándo se invierte la desigualdad?", body: "Al multiplicar o dividir por un negativo. Preguntar en la tutoría si pasa lo mismo con el valor absoluto.", pinned: false, resolved: false, updatedAt: at },
+    { id: "demo-n3", courseId: "demo-c1", blockId: null, kind: "resumen", title: "Cómo encarar un problema", body: "1. Leer dos veces y subrayar datos.\n2. ¿Qué me piden?\n3. Hacer un dibujo o tabla.\n4. Resolver un caso chico primero.\n5. Verificar con el enunciado.", pinned: false, resolved: false, updatedAt: at },
+  ];
+  const tasks: StudyTask[] = [
+    { id: "demo-t1", courseId: "demo-c0", blockId: null, title: "Hacer actividades pág. 109 a 115", dueDate: addDays(today, 2), plannedDate: today, important: true, done: false, doneOn: null },
+    { id: "demo-t2", courseId: "demo-c1", blockId: null, title: "Test de seguimiento 10", dueDate: addDays(today, 3), plannedDate: addDays(today, 1), important: false, done: false, doneOn: null },
+    { id: "demo-t3", courseId: null, blockId: null, title: "Inscribirme al examen", dueDate: addDays(today, 10), plannedDate: null, important: true, done: false, doneOn: null },
+    { id: "demo-t4", courseId: "demo-c0", blockId: null, title: "Repasar planilla de errores", dueDate: null, plannedDate: addDays(today, -1), important: false, done: true, doneOn: addDays(today, -1) },
+  ];
+  return { courses, events, sessions, mistakes, notes, tasks, spend: [{ date: addDays(today, -4), amountCents: 1_250_000, description: "Fotocopias cuadernillo" }] };
 }

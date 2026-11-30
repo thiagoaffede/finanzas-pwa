@@ -117,14 +117,44 @@ describe("estudio (PGlite)", () => {
     expect(await study.facultySpend(db, "2026-01-01")).toEqual([{ date: TODAY, amountCents: 1_500_00, description: "Fotocopias" }]);
   });
 
+  it("anotador y tareas: crear, editar, marcar hecha y pasar temas a tareas sin duplicar", async () => {
+    const [mat] = await study.listCourses(db);
+    const n = await study.createNote(db, { courseId: mat.id, blockId: mat.blocks[1].id, kind: "duda", title: "¿Signo en la desigualdad?", body: "", pinned: false });
+    await study.createNote(db, { kind: "apunte", title: "", body: "General", pinned: true });
+    // Cambiar la materia borra el tema viejo.
+    expect(await study.updateNote(db, n.id, { body: "Preguntar en la tutoría", resolved: true, courseId: null })).toMatchObject({ body: "Preguntar en la tutoría", resolved: true, courseId: null, blockId: null });
+    expect((await study.listNotes(db)).map((x) => x.pinned)).toEqual([true, false]);
+
+    const t = await study.createTask(db, { title: "Test 11", courseId: mat.id, plannedDate: TODAY, important: true });
+    expect(await study.updateTask(db, t.id, { done: true }, TODAY)).toMatchObject({ done: true, doneOn: TODAY });
+    expect(await study.updateTask(db, t.id, { done: false }, TODAY)).toMatchObject({ done: false, doneOn: null });
+    await study.updateTask(db, t.id, { done: true }, "2026-10-01");
+    // Las hechas hace mucho no se listan.
+    expect((await study.listTasks(db, "2026-11-12")).some((x) => x.id === t.id)).toBe(false);
+
+    const first = await study.createTasksFromBlocks(db, "2026-12-03", TODAY);
+    expect(first.created).toBeGreaterThan(0);
+    expect(await study.createTasksFromBlocks(db, "2026-12-03", TODAY)).toEqual({ created: 0 });
+    const fromBlocks = (await study.listTasks(db, TODAY)).filter((x) => x.blockId);
+    expect(fromBlocks.length).toBe(first.created);
+    // Las atrasadas quedan sin día (para repartir); las demás, en su fecha objetivo. Ninguna de un tema aprobado.
+    expect(fromBlocks.every((x) => x.title.startsWith("Estudiar ") && (x.dueDate! < TODAY ? x.plannedDate === null : x.plannedDate === x.dueDate))).toBe(true);
+    expect(fromBlocks.some((x) => x.plannedDate === null)).toBe(true);
+    const approved = new Set((await study.listCourses(db)).flatMap((c) => c.blocks).filter((b) => b.status === "aprobado").map((b) => b.id));
+    expect(fromBlocks.some((x) => approved.has(x.blockId!))).toBe(false);
+  });
+
   it("el backup incluye el estudio y se restaura", async () => {
     const backup = await createBackup(db);
     expect(backup.tables.studyBlocks.length).toBe(36);
+    expect(backup.tables.studyNotes.length).toBe(2);
+    expect(backup.tables.studyTasks.length).toBeGreaterThan(1);
     const check = parseBackup(JSON.parse(JSON.stringify(backup)));
     expect(check.ok).toBe(true);
     if (!check.ok) return;
     await restoreBackup(db, check.backup);
     expect((await study.listCourses(db)).map((c) => c.blocks.length)).toEqual([21, 15]);
+    expect((await study.listNotes(db)).length).toBe(2);
   });
 
   it("borrar un curso se lleva sus temas, errores y su examen de plantilla", async () => {
@@ -136,5 +166,8 @@ describe("estudio (PGlite)", () => {
     expect(evs.some((e) => e.title === "Examen ATI Matemática" && e.source === "plantilla")).toBe(false);
     // Las de Moodle quedan, sin curso.
     expect(evs.find((e) => e.source === "moodle")?.courseId).toBeNull();
+    // Notas y tareas no se pierden: quedan como generales.
+    expect((await study.listNotes(db)).length).toBe(2);
+    expect((await study.listTasks(db, TODAY)).filter((t) => t.courseId === mat.id)).toEqual([]);
   });
 });

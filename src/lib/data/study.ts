@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
 import type { ISODate } from "@/types/finance";
 import { addDays } from "@/lib/finance/dates";
-import type { EventSource, StudyBlock, StudyCourse, StudyEvent, StudyMistake, StudySession } from "@/lib/study/types";
-import type { BlockInput, BlockPatch, CourseInput, CoursePatch, EventInput, EventPatch, MistakeInput, MistakePatch, SessionInput } from "@/lib/study/schemas";
+import type { EventSource, StudyBlock, StudyCourse, StudyEvent, StudyMistake, StudyNote, StudySession, StudyTask } from "@/lib/study/types";
+import type { BlockInput, BlockPatch, CourseInput, CoursePatch, EventInput, EventPatch, MistakeInput, MistakePatch, NoteInput, NotePatch, SessionInput, TaskInput, TaskPatch } from "@/lib/study/schemas";
 import type { CourseTemplate, StudyTemplate } from "@/lib/study/templates";
 
 /** Acceso a datos de la sección Estudio. */
@@ -333,6 +333,141 @@ export async function deleteMistake(db: Db, id: string) {
   return rows.length > 0;
 }
 
+// ─── Anotador ───────────────────────────────────────────────────────────────
+type NoteRow = typeof s.studyNotes.$inferSelect;
+const toNote = (n: NoteRow): StudyNote => ({
+  id: n.id,
+  courseId: n.courseId,
+  blockId: n.blockId,
+  kind: n.kind as StudyNote["kind"],
+  title: n.title,
+  body: n.body,
+  pinned: n.pinned,
+  resolved: n.resolved,
+  updatedAt: n.updatedAt.toISOString(),
+});
+
+/** Fijadas primero, después las últimas editadas. */
+export async function listNotes(db: Db): Promise<StudyNote[]> {
+  const rows = await db.select().from(s.studyNotes).orderBy(desc(s.studyNotes.pinned), desc(s.studyNotes.updatedAt));
+  return rows.map(toNote);
+}
+
+export async function createNote(db: Db, input: NoteInput) {
+  const [row] = await db
+    .insert(s.studyNotes)
+    .values({ courseId: input.courseId ?? null, blockId: input.blockId ?? null, kind: input.kind, title: input.title, body: input.body, pinned: input.pinned })
+    .returning();
+  return toNote(row);
+}
+
+export async function updateNote(db: Db, id: string, patch: NotePatch) {
+  const set: Partial<typeof s.studyNotes.$inferInsert> = { ...patch, updatedAt: new Date() };
+  // Si cambia la materia y no viene el tema, el tema viejo ya no corresponde.
+  if (patch.courseId !== undefined && patch.blockId === undefined) set.blockId = null;
+  const [row] = await db.update(s.studyNotes).set(set).where(eq(s.studyNotes.id, id)).returning();
+  return row ? toNote(row) : null;
+}
+
+export async function deleteNote(db: Db, id: string) {
+  const rows = await db.delete(s.studyNotes).where(eq(s.studyNotes.id, id)).returning({ id: s.studyNotes.id });
+  return rows.length > 0;
+}
+
+// ─── Tareas ─────────────────────────────────────────────────────────────────
+type TaskRow = typeof s.studyTasks.$inferSelect;
+const toTask = (t: TaskRow): StudyTask => ({
+  id: t.id,
+  courseId: t.courseId,
+  blockId: t.blockId,
+  title: t.title,
+  dueDate: t.dueDate,
+  plannedDate: t.plannedDate,
+  important: t.important,
+  done: t.done,
+  doneOn: t.doneOn,
+});
+
+/** Las pendientes, más las hechas desde `doneFrom` (para no arrastrar todo el historial). */
+export async function listTasks(db: Db, doneFrom: ISODate): Promise<StudyTask[]> {
+  const rows = await db
+    .select()
+    .from(s.studyTasks)
+    .where(or(eq(s.studyTasks.done, false), gte(s.studyTasks.doneOn, doneFrom)))
+    .orderBy(asc(s.studyTasks.done), asc(s.studyTasks.createdAt));
+  return rows.map(toTask);
+}
+
+export async function createTask(db: Db, input: TaskInput) {
+  const [row] = await db
+    .insert(s.studyTasks)
+    .values({
+      courseId: input.courseId ?? null,
+      blockId: input.blockId ?? null,
+      title: input.title,
+      dueDate: input.dueDate ?? null,
+      plannedDate: input.plannedDate ?? null,
+      important: input.important,
+    })
+    .returning();
+  return toTask(row);
+}
+
+/** Al marcarla hecha guarda el día (o lo borra si se desmarca). */
+export async function updateTask(db: Db, id: string, patch: TaskPatch, today: ISODate) {
+  const set: Partial<typeof s.studyTasks.$inferInsert> = { ...patch, updatedAt: new Date() };
+  if (patch.done !== undefined) set.doneOn = patch.done ? today : null;
+  if (patch.courseId !== undefined && patch.blockId === undefined) set.blockId = null;
+  const [row] = await db.update(s.studyTasks).set(set).where(eq(s.studyTasks.id, id)).returning();
+  return row ? toTask(row) : null;
+}
+
+export async function deleteTask(db: Db, id: string) {
+  const rows = await db.delete(s.studyTasks).where(eq(s.studyTasks.id, id)).returning({ id: s.studyTasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * Pasa a tareas los temas sin aprobar cuya fecha objetivo cae hasta `until` (incluye los atrasados).
+ * La tarea queda planificada para la fecha objetivo; las atrasadas quedan sin día (con la fecha
+ * objetivo como límite) para repartirlas en el plan de la semana, en vez de amontonarse hoy.
+ * No duplica: salta los temas que ya tienen una tarea pendiente.
+ */
+export async function createTasksFromBlocks(db: Db, until: ISODate, today: ISODate): Promise<{ created: number }> {
+  const blocks = await db
+    .select({ id: s.studyBlocks.id, courseId: s.studyBlocks.courseId, name: s.studyBlocks.name, targetDate: s.studyBlocks.targetDate })
+    .from(s.studyBlocks)
+    .innerJoin(s.studyCourses, eq(s.studyCourses.id, s.studyBlocks.courseId))
+    .where(
+      and(
+        sql`${s.studyBlocks.status} <> 'aprobado'`,
+        isNotNull(s.studyBlocks.targetDate),
+        lte(s.studyBlocks.targetDate, until),
+        eq(s.studyCourses.archived, false),
+        sql`${s.studyCourses.status} = 'cursando'`,
+      ),
+    )
+    .orderBy(asc(s.studyBlocks.targetDate), asc(s.studyBlocks.position));
+  if (!blocks.length) return { created: 0 };
+  const existing = await db
+    .select({ blockId: s.studyTasks.blockId })
+    .from(s.studyTasks)
+    .where(and(eq(s.studyTasks.done, false), inArray(s.studyTasks.blockId, blocks.map((b) => b.id))));
+  const has = new Set(existing.map((e) => e.blockId));
+  const todo = blocks.filter((b) => !has.has(b.id));
+  if (!todo.length) return { created: 0 };
+  await db.insert(s.studyTasks).values(
+    todo.map((b) => ({
+      courseId: b.courseId,
+      blockId: b.id,
+      title: `Estudiar ${b.name}`,
+      dueDate: b.targetDate,
+      plannedDate: b.targetDate! < today ? null : b.targetDate,
+    })),
+  );
+  return { created: todo.length };
+}
+
 /** Gastos cargados con la categoría "Facultad", desde `from`. */
 export async function facultySpend(db: Db, from: ISODate): Promise<{ date: ISODate; amountCents: number; description: string | null }[]> {
   return db
@@ -344,13 +479,15 @@ export async function facultySpend(db: Db, from: ISODate): Promise<{ date: ISODa
 
 /** Todo lo que muestra la página Estudio. */
 export async function loadStudy(db: Db, today: ISODate) {
-  const [courses, events, sessions, mistakes, spend] = await Promise.all([
+  const [courses, events, sessions, mistakes, spend, notes, tasks] = await Promise.all([
     listCourses(db),
     listEvents(db, { from: addDays(today, -60) }),
     listSessions(db, addDays(today, -60)),
     listMistakes(db),
     facultySpend(db, `${today.slice(0, 4)}-01-01`),
+    listNotes(db),
+    listTasks(db, addDays(today, -14)),
   ]);
-  return { courses, events, sessions, mistakes, spend };
+  return { courses, events, sessions, mistakes, spend, notes, tasks };
 }
 export type StudyData = Awaited<ReturnType<typeof loadStudy>>;

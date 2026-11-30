@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BLOCK_STATUSES, COURSE_KINDS, COURSE_STATUSES, EVENT_KINDS, EXAM_RESULTS } from "./types";
+import { BLOCK_STATUSES, COURSE_KINDS, COURSE_STATUSES, EVENT_KINDS, EXAM_RESULTS, NOTE_KINDS } from "./types";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha YYYY-MM-DD");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
@@ -98,3 +98,50 @@ export const mistakePatch = z.object({
   fixed: z.boolean().optional(),
 });
 export type MistakePatch = z.infer<typeof mistakePatch>;
+
+export const NOTE_BODY_MAX = 20_000;
+
+export const noteInput = z.object({
+  courseId: z.string().uuid().nullish(),
+  blockId: z.string().uuid().nullish(),
+  kind: z.enum(NOTE_KINDS).default("apunte"),
+  title: text(160).default(""),
+  body: z.string().max(NOTE_BODY_MAX).default(""),
+  pinned: z.boolean().default(false),
+});
+export type NoteInput = z.infer<typeof noteInput>;
+
+export const notePatch = z.object({
+  courseId: z.string().uuid().nullable().optional(),
+  blockId: z.string().uuid().nullable().optional(),
+  kind: z.enum(NOTE_KINDS).optional(),
+  title: text(160).optional(),
+  body: z.string().max(NOTE_BODY_MAX).optional(),
+  pinned: z.boolean().optional(),
+  resolved: z.boolean().optional(),
+});
+export type NotePatch = z.infer<typeof notePatch>;
+
+export const taskInput = z.object({
+  courseId: z.string().uuid().nullish(),
+  blockId: z.string().uuid().nullish(),
+  title: text(200).min(1),
+  dueDate: isoDate.nullish(),
+  plannedDate: isoDate.nullish(),
+  important: z.boolean().default(false),
+});
+export type TaskInput = z.infer<typeof taskInput>;
+
+export const taskPatch = z.object({
+  courseId: z.string().uuid().nullable().optional(),
+  blockId: z.string().uuid().nullable().optional(),
+  title: text(200).min(1).optional(),
+  dueDate: isoDate.nullable().optional(),
+  plannedDate: isoDate.nullable().optional(),
+  important: z.boolean().optional(),
+  done: z.boolean().optional(),
+});
+export type TaskPatch = z.infer<typeof taskPatch>;
+
+/** Crear tareas a partir de los temas con fecha objetivo hasta `until`. */
+export const tasksFromBlocksInput = z.object({ until: isoDate });

@@ -414,3 +414,43 @@ export const studyMistakes = pgTable("study_mistakes", {
   fixed: boolean("fixed").notNull().default(false),
   ...timestamps,
 });
+
+/** Anotador: apuntes, resúmenes, fórmulas y dudas para la consulta, por materia (y tema, si querés). */
+export const studyNotes = pgTable(
+  "study_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Sin materia = "General". Si se borra la materia, la nota queda como general. */
+    courseId: uuid("course_id").references(() => studyCourses.id, { onDelete: "set null" }),
+    blockId: uuid("block_id").references(() => studyBlocks.id, { onDelete: "set null" }),
+    /** "apunte", "resumen", "formula" o "duda". */
+    kind: text("kind").notNull().default("apunte"),
+    title: text("title").notNull().default(""),
+    body: text("body").notNull().default(""),
+    pinned: boolean("pinned").notNull().default(false),
+    /** Dudas: ya la preguntaste / la resolviste. */
+    resolved: boolean("resolved").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("study_notes_course_idx").on(t.courseId)],
+);
+
+/** Tareas de estudio: qué hacer, para cuándo (límite) y qué día lo pensás hacer (plan de la semana). */
+export const studyTasks = pgTable(
+  "study_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    courseId: uuid("course_id").references(() => studyCourses.id, { onDelete: "set null" }),
+    blockId: uuid("block_id").references(() => studyBlocks.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    /** Fecha límite (opcional). */
+    dueDate: date("due_date"),
+    /** Día en que la pensás hacer (opcional). */
+    plannedDate: date("planned_date"),
+    important: boolean("important").notNull().default(false),
+    done: boolean("done").notNull().default(false),
+    doneOn: date("done_on"),
+    ...timestamps,
+  },
+  (t) => [index("study_tasks_planned_idx").on(t.plannedDate), index("study_tasks_due_idx").on(t.dueDate)],
+);

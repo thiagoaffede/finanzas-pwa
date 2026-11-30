@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Flame } from "lucide-react";
+import { Flame, NotebookPen } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
@@ -13,6 +14,7 @@ import { MoodleCard } from "@/components/study/moodle-card";
 import { TemplateLoader } from "@/components/study/template-loader";
 import { NewCourseButton } from "@/components/study/new-course";
 import { SessionDelete } from "@/components/study/session-delete";
+import { TodayCard } from "@/components/study/organizer/today-card";
 import { minutesLabel, shortDate } from "@/components/study/format";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getSettings } from "@/lib/data/repository";
@@ -41,9 +43,10 @@ export default async function EstudioPage() {
   } else {
     data = demoStudy(today);
   }
-  const { courses, events, sessions, mistakes, spend } = data;
+  const { courses, events, sessions, mistakes, spend, notes, tasks } = data;
   const active = courses.filter((c) => c.status !== "aprobado");
   const courseOpts = courses.map((c) => ({ id: c.id, name: c.name }));
+  const courseBlockOpts = courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
 
   // Tiempo de estudio
   const monday = weekStart(today);
@@ -67,8 +70,15 @@ export default async function EstudioPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Estudio" description="Tus ATI: temas, ritmo hasta el examen, fechas, pomodoro y errores.">
-        <NewCourseButton canSave={canSave} />
+      <PageHeader title="Estudio" description="Tus ATI: temas, ritmo hasta el examen, fechas, tareas, anotador, pomodoro y errores.">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/estudio/organizar">
+              <NotebookPen className="h-3.5 w-3.5" /> Organizar
+            </Link>
+          </Button>
+          <NewCourseButton canSave={canSave} />
+        </div>
       </PageHeader>
       {!canSave && <DemoNotice />}
 
@@ -76,6 +86,7 @@ export default async function EstudioPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
+          <TodayCard tasks={tasks} notes={notes} courses={courseBlockOpts} today={today} canSave={canSave} />
           <EventsCard events={events} courses={courseOpts} today={today} canSave={canSave} />
           {courses.map((c) => {
             const examDate = nextExam(events, c.id, today);
@@ -160,7 +171,7 @@ export default async function EstudioPage() {
               </details>
             )}
           </Card>
-          <MistakesCard mistakes={mistakes} courses={courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }))} canSave={canSave} />
+          <MistakesCard mistakes={mistakes} courses={courseBlockOpts} canSave={canSave} />
           <MoodleCard masked={settings?.moodleIcalUrl ? maskIcalUrl(settings.moodleIcalUrl) : null} sync={settings?.moodleSync ?? null} canSave={canSave} />
           <Card>
             <CardHeader>

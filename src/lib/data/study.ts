@@ -8,6 +8,7 @@ import type { EventSource, StudyBlock, StudyCourse, StudyEvent, StudyMistake, St
 import type { BlockInput, BlockPatch, CourseInput, CoursePatch, EventInput, EventPatch, MistakeInput, MistakePatch, NoteInput, NotePatch, SessionInput, TaskInput, TaskPatch } from "@/lib/study/schemas";
 import type { CourseTemplate, StudyTemplate } from "@/lib/study/templates";
 import type { MoodleSnapshot } from "@/lib/study/moodle-snapshot";
+import { blockKey, norm, planStudyDedupe, type StudyRows } from "@/lib/study/dedupe";
 
 /** Acceso a datos de la sección Estudio. */
 
@@ -77,14 +78,21 @@ export async function createCourse(db: Db, input: CourseInput) {
 }
 
 /**
+ * Curso activo con ese nombre, sin importar mayúsculas ni tildes ("MATEMÁTICA" es "Matemática"), o
+ * con el mismo nombre de Moodle. Así cargar la plantilla o los datos del aula no arma un curso repetido.
+ */
+async function findCourseByName(db: Db, name: string, moodleName?: string | null) {
+  const all = await db.select().from(s.studyCourses).where(eq(s.studyCourses.archived, false)).orderBy(asc(s.studyCourses.createdAt));
+  const m = norm(moodleName);
+  return all.find((c) => norm(c.name) === norm(name)) ?? (m ? all.find((c) => c.moodleName && (m.startsWith(norm(c.moodleName)) || norm(c.moodleName).startsWith(m))) : undefined);
+}
+
+/**
  * Carga un curso armado (plantilla) con sus temas, fechas objetivo y fechas del calendario.
  * Si ya existe un curso con ese nombre no hace nada (se puede tocar el botón dos veces sin duplicar).
  */
 export async function createCourseFromTemplate(db: Db, t: CourseTemplate): Promise<{ created: boolean; id: string }> {
-  const [existing] = await db
-    .select({ id: s.studyCourses.id })
-    .from(s.studyCourses)
-    .where(and(eq(s.studyCourses.name, t.name), eq(s.studyCourses.archived, false)));
+  const existing = await findCourseByName(db, t.name);
   if (existing) return { created: false, id: existing.id };
   const [course] = await db
     .insert(s.studyCourses)
@@ -505,10 +513,7 @@ export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template
   const rank: Record<string, number> = { pendiente: 0, en_curso: 1, aprobado: 2 };
   for (const c of snap.courses) {
     const t = template.courses.find((x) => x.name === c.name);
-    let [course] = await db
-      .select()
-      .from(s.studyCourses)
-      .where(and(eq(s.studyCourses.name, c.name), eq(s.studyCourses.archived, false)));
+    let course = await findCourseByName(db, c.name, c.moodleName);
     if (!course) {
       if (!t) continue;
       const r = await createCourseFromTemplate(db, t);
@@ -520,7 +525,7 @@ export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template
     const blocks = await db.select().from(s.studyBlocks).where(eq(s.studyBlocks.courseId, course.id));
     let position = Math.max(0, ...blocks.map((b) => b.position));
     for (const b of c.blocks) {
-      const cur = blocks.find((x) => x.name === b.name);
+      const cur = blocks.find((x) => x.name === b.name) ?? blocks.find((x) => blockKey(x.name) === blockKey(b.name));
       if (!cur) {
         await db.insert(s.studyBlocks).values({
           courseId: course.id,
@@ -590,7 +595,7 @@ export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template
         (await db.select({ title: s.studyNotes.title }).from(s.studyNotes).where(eq(s.studyNotes.courseId, course.id))).map((n) => n.title),
       );
       for (const [name, html] of Object.entries(c.summaries)) {
-        const block = all.find((b) => b.name === name);
+        const block = all.find((b) => b.name === name) ?? all.find((b) => blockKey(b.name) === blockKey(name));
         const title = `${SUMMARY_PREFIX}${name}`;
         if (!block || titles.has(title)) continue;
         await db.insert(s.studyNotes).values({ courseId: course.id, blockId: block.id, kind: "resumen", title, body: html });
@@ -599,4 +604,48 @@ export async function applyMoodleSnapshot(db: Db, snap: MoodleSnapshot, template
     }
   }
   return out;
+}
+
+// ─── Repetidos ──────────────────────────────────────────────────────────────
+async function studyRows(db: Db): Promise<StudyRows> {
+  const [courses, blocks, events, notes, tasks, mistakes, sessions] = await Promise.all([
+    db.select().from(s.studyCourses),
+    db.select().from(s.studyBlocks),
+    db.select().from(s.studyEvents),
+    db.select().from(s.studyNotes),
+    db.select().from(s.studyTasks),
+    db.select().from(s.studyMistakes),
+    db.select({ id: s.studySessions.id, courseId: s.studySessions.courseId }).from(s.studySessions),
+  ]);
+  return { courses, blocks, events, notes, tasks, mistakes, sessions };
+}
+
+/** Cuántas cosas repetidas hay en Estudio (para ofrecer "Limpiar repetidos"). */
+export async function findStudyDuplicates(db: Db) {
+  return planStudyDedupe(await studyRows(db)).summary;
+}
+
+/**
+ * Junta lo repetido de Estudio sin perder lo marcado: primero repunta todo al curso y tema que
+ * quedan, después borra lo que sobra. Devuelve cuánto juntó de cada cosa.
+ */
+export async function dedupeStudy(db: Db) {
+  const plan = planStudyDedupe(await studyRows(db));
+  const updatedAt = new Date();
+  // Primero se repunta todo al curso y tema que quedan (los temas pueden mudarse de curso)…
+  for (const u of plan.courses.update) await db.update(s.studyCourses).set({ ...u.set, updatedAt }).where(eq(s.studyCourses.id, u.id));
+  for (const u of plan.blocks.update) await db.update(s.studyBlocks).set({ ...u.set, updatedAt }).where(eq(s.studyBlocks.id, u.id));
+  for (const u of plan.events.update) await db.update(s.studyEvents).set({ ...u.set, updatedAt }).where(eq(s.studyEvents.id, u.id));
+  for (const u of plan.notes.update) await db.update(s.studyNotes).set({ ...u.set, updatedAt }).where(eq(s.studyNotes.id, u.id));
+  for (const u of plan.tasks.update) await db.update(s.studyTasks).set({ ...u.set, updatedAt }).where(eq(s.studyTasks.id, u.id));
+  for (const u of plan.mistakes.update) await db.update(s.studyMistakes).set({ ...u.set, updatedAt }).where(eq(s.studyMistakes.id, u.id));
+  for (const u of plan.sessions.update) await db.update(s.studySessions).set(u.set).where(eq(s.studySessions.id, u.id));
+  // …y después se borra lo que sobra.
+  if (plan.events.drop.length) await db.delete(s.studyEvents).where(inArray(s.studyEvents.id, plan.events.drop));
+  if (plan.notes.drop.length) await db.delete(s.studyNotes).where(inArray(s.studyNotes.id, plan.notes.drop));
+  if (plan.tasks.drop.length) await db.delete(s.studyTasks).where(inArray(s.studyTasks.id, plan.tasks.drop));
+  if (plan.mistakes.drop.length) await db.delete(s.studyMistakes).where(inArray(s.studyMistakes.id, plan.mistakes.drop));
+  if (plan.blocks.drop.length) await db.delete(s.studyBlocks).where(inArray(s.studyBlocks.id, plan.blocks.drop));
+  if (plan.courses.drop.length) await db.delete(s.studyCourses).where(inArray(s.studyCourses.id, plan.courses.drop));
+  return plan.summary;
 }

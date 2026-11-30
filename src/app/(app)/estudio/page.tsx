@@ -12,6 +12,8 @@ import { Pomodoro } from "@/components/study/pomodoro";
 import { MistakesCard } from "@/components/study/mistakes-card";
 import { MoodleCard } from "@/components/study/moodle-card";
 import { TemplateLoader } from "@/components/study/template-loader";
+import { MoodleSnapshotCard } from "@/components/study/moodle-snapshot-card";
+import { MOODLE_SNAPSHOT } from "@/lib/study/moodle-snapshot";
 import { NewCourseButton } from "@/components/study/new-course";
 import { SessionDelete } from "@/components/study/session-delete";
 import { TodayCard } from "@/components/study/organizer/today-card";
@@ -82,6 +84,19 @@ export default async function EstudioPage() {
       </PageHeader>
       {!canSave && <DemoNotice />}
 
+      {canSave && settings?.moodleSnapshotAt !== MOODLE_SNAPSHOT.version && (
+        <MoodleSnapshotCard
+          takenOn={MOODLE_SNAPSHOT.takenOn}
+          items={[
+            "ACP: Tests de Seguimiento 1 a 4 aprobados con 10/10 (8/10, 20/10, 28/10 y 19/11). El bloque 5 queda en curso.",
+            "Matemática: el cuestionario 1 (Aritmética, 8/10 para pasar) está sin hacer, y eso bloquea Álgebra, Funciones y Trigonometría en Moodle. Se suman los 4 cuestionarios como temas.",
+            "Consultas de tus grupos: ACP P6 (mar, jue y vie, 18 a 20) y Matemática M18 (4, 9, 10, 11, 14 y 16/12, 18 a 20).",
+            "Examen de ACP confirmado el jueves 17/12 (presencial) y apertura de la inscripción el 15/12.",
+            "Una nota fijada por curso en el anotador con cómo avanza y los links del aula.",
+            "Resúmenes de los temas visibles en el aula: Aritmética 1.1 a 1.6 y los bloques 1 a 5 de ACP (en Organizar → Resúmenes).",
+          ]}
+        />
+      )}
       {courses.length === 0 && <TemplateLoader templates={STUDY_TEMPLATES.map(({ id, title, description }) => ({ id, title, description }))} canSave={canSave} />}
 
       <div className="grid gap-4 lg:grid-cols-2">

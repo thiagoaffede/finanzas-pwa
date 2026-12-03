@@ -14,7 +14,9 @@ import { Stat } from "@/components/ui/stat";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
-import { AgendaCard } from "@/components/dashboard/agenda-card";
+import { ClockCard } from "@/components/dashboard/clock-card";
+import { MonthCalendar } from "@/components/dashboard/month-calendar";
+import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
 import { buildDashboard, dueItems, moneyPlan } from "@/lib/dashboard";
@@ -27,7 +29,6 @@ import { demoStudy } from "@/lib/study/demo";
 import { buildAgenda, sortAlerts, studyAlerts, studyOverview, todayTitle, type HomeAlert } from "@/lib/home";
 import type { StudyCourse, StudyEvent, StudySession, StudyTask } from "@/lib/study/types";
 import type { ISODate } from "@/types/finance";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -44,31 +45,6 @@ const INCOME_HINT = {
   ejemplo: "ejemplo",
   "sin datos": "cargalo en Configuración",
 } as const;
-
-const ALERT_STYLE = {
-  bad: "bg-bad-soft text-bad",
-  warn: "bg-warn-soft text-warn",
-  accent: "bg-accent-soft text-accent",
-  good: "bg-good-soft text-good",
-  neutral: "bg-surface-muted text-ink",
-} as const;
-
-/** Las primeras van a la vista; el resto, detrás de "Ver más". */
-const ALERTS_SHOWN = 5;
-
-function AlertItem({ a }: { a: HomeAlert }) {
-  const inner = (
-    <>
-      <p className="font-medium">{a.title}</p>
-      <p className={cn("text-xs", a.tone === "neutral" ? "text-ink-2" : "opacity-90")}>{a.text}</p>
-    </>
-  );
-  return (
-    <li className={cn("rounded-xl p-3", ALERT_STYLE[a.tone])}>
-      {a.href ? <Link href={a.href} className="block">{inner}</Link> : inner}
-    </li>
-  );
-}
 
 type StudySlice = { courses: StudyCourse[]; events: StudyEvent[]; tasks: StudyTask[]; sessions: StudySession[] };
 
@@ -120,6 +96,18 @@ export default async function DashboardPage() {
   const nextMonth = addMonths(ctx.month, 1);
   const agenda = buildAgenda({
     today: ctx.today,
+    due,
+    laterInstallments: ctx.installments.filter((i) => i.month === nextMonth),
+    salary: d.nextIncome?.salary ?? null,
+    sac: d.nextIncome?.sac ?? null,
+    rentChange: d.nextRent ? { date: d.nextRent.date, increasePct: d.nextRent.increasePct } : null,
+    events: study.events,
+    tasks: study.tasks,
+  });
+  // El calendario marca lo mismo, pero para los próximos dos meses.
+  const calendar = buildAgenda({
+    today: ctx.today,
+    days: 62,
     due,
     laterInstallments: ctx.installments.filter((i) => i.month === nextMonth),
     salary: d.nextIncome?.salary ?? null,
@@ -180,13 +168,72 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       {ctx.demo ? <DemoNotice /> : <SetupNotice ctx={ctx} />}
 
-      <div>
-        <p className="text-xs text-ink-3">{todayTitle(ctx.today)}</p>
-        <h1 className="text-2xl font-bold tracking-tight">Tu día</h1>
-      </div>
+      {/*
+        Dos paneles como en "Planner": a la izquierda el día (reloj, calendario, cómo venís)
+        y a la derecha lo de hoy (cuánto gastar, estudio, pendientes).
+        En el celu se apilan en otro orden: primero la plata y el estudio, después el calendario.
+      */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 lg:panel">
+          <div className="order-0 px-1 lg:order-none">
+            <p className="text-xs text-ink-3">{todayTitle(ctx.today)}</p>
+            <h1 className="text-[26px] font-semibold leading-tight tracking-tight">Tu día</h1>
+          </div>
+          <ClockCard className="order-1 lg:order-none" />
+          <MonthCalendar className="order-4 lg:order-none" today={ctx.today} days={calendar} />
+          <Card className="order-5 min-w-0 lg:order-none">
+            <CardHeader>
+              <div>
+                <CardTitle>Cómo venís</CardTitle>
+                <CardDescription>Estudio de la semana y tus objetivos de ahorro</CardDescription>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/planificacion">Planificar</Link>
+              </Button>
+            </CardHeader>
+            <div className="space-y-4">
+              {study.courses.length > 0 && (
+                <Link href="/estudio" className="block">
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-medium">Estudio esta semana</span>
+                    <span className="num text-xs text-ink-3">
+                      {minutesLabel(overview.weekMinutes)}
+                      {overview.lastWeekMinutes > 0 && ` · la anterior ${minutesLabel(overview.lastWeekMinutes)}`}
+                    </span>
+                  </div>
+                  <Progress
+                    tone="study"
+                    value={overview.lastWeekMinutes > 0 ? overview.weekMinutes / overview.lastWeekMinutes : overview.weekMinutes > 0 ? 1 : 0}
+                  />
+                  <p className="mt-1.5 text-xs text-ink-3">
+                    {overview.streak > 1 ? `${overview.streak} días seguidos estudiando` : overview.lastWeekMinutes > 0 ? "La barra compara con la semana pasada" : "Usá el pomodoro y se suma solo"}
+                  </p>
+                </Link>
+              )}
+              {d.goals.length === 0 && (
+                <p className="text-sm text-ink-3">Todavía no tenés objetivos de ahorro.</p>
+              )}
+              {d.goals.slice(0, 3).map((g) => (
+                <div key={g.id}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-medium">{g.name}</span>
+                    <span className="num shrink-0 text-xs text-ink-3">
+                      {formatARS(g.savedCents)} de {formatARS(g.targetCents)}
+                    </span>
+                  </div>
+                  <Progress value={g.savedCents / g.targetCents} />
+                </div>
+              ))}
+              {d.goals.length > 3 && (
+                <Link href="/planificacion" className="block text-xs text-accent hover:underline">
+                  Ver los {d.goals.length - 3} restantes
+                </Link>
+              )}
+            </div>
+          </Card>
+        </div>
 
-      {/* Las dos preguntas del día: cuánto puedo gastar y qué tengo que estudiar */}
-      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="order-2 flex min-w-0 flex-col gap-5 lg:order-none lg:col-span-7 lg:panel">
         {/* Cuánto puedo gastar */}
         <Card className="min-w-0">
           <CardHeader>
@@ -301,118 +348,33 @@ export default async function DashboardPage() {
           )}
         </Card>
 
-        <StudyToday overview={overview} courses={courseOpts} today={ctx.today} canSave={!ctx.demo && hasDatabase()} />
+          <StudyToday overview={overview} courses={courseOpts} today={ctx.today} canSave={!ctx.demo && hasDatabase()} />
+
+          <TodoPanel days={agenda} alerts={sortedAlerts} today={ctx.today} laterCount={laterDue.length} laterCents={laterCents} />
+        </div>
       </div>
 
-      {/* Agenda única + alertas */}
-      <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
-        <AgendaCard days={agenda} today={ctx.today} laterCount={laterDue.length} laterCents={laterCents} />
-
-        <Card className="min-w-0">
-          <CardHeader>
-            <div>
-              <CardTitle>Para revisar</CardTitle>
-              <CardDescription>Plata y estudio juntos, lo urgente primero</CardDescription>
-            </div>
-          </CardHeader>
-          <ul className="space-y-2.5 text-sm">
-            {sortedAlerts.slice(0, ALERTS_SHOWN).map((a) => (
-              <AlertItem key={a.id} a={a} />
-            ))}
-            {sortedAlerts.length === 0 && <li className="text-ink-3">Nada para revisar.</li>}
-          </ul>
-          {sortedAlerts.length > ALERTS_SHOWN && (
-            <details className="group mt-2.5">
-              <summary className="cursor-pointer list-none text-xs text-accent hover:underline group-open:mb-2.5">
-                <span className="group-open:hidden">Ver {sortedAlerts.length - ALERTS_SHOWN} más</span>
-                <span className="hidden group-open:inline">Ver menos</span>
-              </summary>
-              <ul className="space-y-2.5 text-sm">
-                {sortedAlerts.slice(ALERTS_SHOWN).map((a) => (
-                  <AlertItem key={a.id} a={a} />
-                ))}
-              </ul>
-            </details>
-          )}
-        </Card>
-      </div>
-
-      {/* Mediano plazo */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Cashflow */}
-        <Card className="min-w-0 lg:col-span-2">
-          <CardHeader>
-            <div>
-              <CardTitle>Flujo de caja, próximos 6 meses</CardTitle>
-              <CardDescription>
-                Saldo mínimo proyectado: {formatARS(d.cashflow.minClosingCents)}
-              </CardDescription>
-            </div>
-            <TrendingUp className="h-4 w-4 text-ink-3" />
-          </CardHeader>
-          <CashflowChart
-            data={d.cashflow.months.map((m) => ({
-              month: m.month,
-              ingresos: m.incomeCents,
-              egresos: m.outflowCents,
-              saldo: m.closingCents,
-              bottleneck: m.bottleneck,
-            }))}
-          />
-        </Card>
-
-
-        <Card className="min-w-0">
-          <CardHeader>
-            <div>
-              <CardTitle>Cómo venís</CardTitle>
-              <CardDescription>Estudio de la semana y tus objetivos de ahorro</CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/planificacion">Planificar</Link>
-            </Button>
-          </CardHeader>
-          <div className="space-y-4">
-            {study.courses.length > 0 && (
-              <Link href="/estudio" className="block">
-                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium">Estudio esta semana</span>
-                  <span className="num text-xs text-ink-3">
-                    {minutesLabel(overview.weekMinutes)}
-                    {overview.lastWeekMinutes > 0 && ` · la anterior ${minutesLabel(overview.lastWeekMinutes)}`}
-                  </span>
-                </div>
-                <Progress
-                  tone="study"
-                  value={overview.lastWeekMinutes > 0 ? overview.weekMinutes / overview.lastWeekMinutes : overview.weekMinutes > 0 ? 1 : 0}
-                />
-                <p className="mt-1.5 text-xs text-ink-3">
-                  {overview.streak > 1 ? `${overview.streak} días seguidos estudiando` : overview.lastWeekMinutes > 0 ? "La barra compara con la semana pasada" : "Usá el pomodoro y se suma solo"}
-                </p>
-              </Link>
-            )}
-            {d.goals.length === 0 && (
-              <p className="text-sm text-ink-3">Todavía no tenés objetivos de ahorro.</p>
-            )}
-            {d.goals.slice(0, 3).map((g) => (
-              <div key={g.id}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate font-medium">{g.name}</span>
-                  <span className="num shrink-0 text-xs text-ink-3">
-                    {formatARS(g.savedCents)} de {formatARS(g.targetCents)}
-                  </span>
-                </div>
-                <Progress value={g.savedCents / g.targetCents} />
-              </div>
-            ))}
-            {d.goals.length > 3 && (
-              <Link href="/planificacion" className="block text-xs text-accent hover:underline">
-                Ver los {d.goals.length - 3} restantes
-              </Link>
-            )}
+      {/* Flujo de caja */}
+      <Card className="min-w-0">
+        <CardHeader>
+          <div>
+            <CardTitle>Flujo de caja, próximos 6 meses</CardTitle>
+            <CardDescription>
+              Saldo mínimo proyectado: {formatARS(d.cashflow.minClosingCents)}
+            </CardDescription>
           </div>
-        </Card>
-      </div>
+          <TrendingUp className="h-4 w-4 text-ink-3" />
+        </CardHeader>
+        <CashflowChart
+          data={d.cashflow.months.map((m) => ({
+            month: m.month,
+            ingresos: m.incomeCents,
+            egresos: m.outflowCents,
+            saldo: m.closingCents,
+            bottleneck: m.bottleneck,
+          }))}
+        />
+      </Card>
 
       <Link
         href="/movimientos?nuevo=1"

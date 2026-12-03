@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ListPlus, Plus, SlidersHorizontal } from "lucide-react";
+import { CircleCheck, CornerDownLeft, Inbox, Layers, ListChecks, ListPlus, Plus, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import { Select } from "@/components/ui/input";
+import { CollapsibleSection, TODO_LIST } from "@/components/ui/section";
+import { cn } from "@/lib/utils";
 import { send } from "@/lib/client-api";
 import { addDays } from "@/lib/finance/dates";
 import { groupTasks } from "@/lib/study/organizer";
@@ -15,12 +16,20 @@ import { shortDate } from "../format";
 import { TaskDialog, TaskRow, type CourseOpt } from "./tasks";
 
 const GROUPS = [
-  { key: "overdue", label: "Atrasadas", tone: "text-bad" },
-  { key: "today", label: "Hoy", tone: "text-accent" },
-  { key: "week", label: "Próximos 7 días", tone: "text-ink-2" },
-  { key: "later", label: "Más adelante", tone: "text-ink-2" },
-  { key: "undated", label: "Sin fecha", tone: "text-ink-2" },
+  { key: "overdue", label: "Atrasadas", tone: "text-bad", open: true },
+  { key: "today", label: "Hoy", tone: undefined, open: true },
+  { key: "week", label: "Próximos 7 días", tone: undefined, open: true },
+  { key: "later", label: "Más adelante", tone: undefined, open: false },
+  { key: "undated", label: "Sin fecha", tone: undefined, open: true },
 ] as const;
+
+/** Filtro de arriba, como "Unplanned / Planned / All" en la referencia: por si la tarea ya tiene día para hacerla. */
+const FILTERS = [
+  { key: "sin-dia", label: "Sin día", icon: Inbox, test: (t: StudyTask) => !t.plannedDate },
+  { key: "planificadas", label: "Planificadas", icon: CircleCheck, test: (t: StudyTask) => Boolean(t.plannedDate) },
+  { key: "todas", label: "Todas", icon: Layers, test: () => true },
+] as const;
+type FilterKey = (typeof FILTERS)[number]["key"];
 
 /** Lista de tareas con alta rápida, agrupada como una agenda. */
 export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: { tasks: StudyTask[]; courses: CourseOpt[]; today: ISODate; canSave: boolean; pendingTargets: number }) {
@@ -32,9 +41,12 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const g = groupTasks(tasks, today);
-  const pending = tasks.length - g.done.length;
+    const [filter, setFilter] = useState<FilterKey>("todas");
+  const all = groupTasks(tasks, today);
+  const pending = tasks.length - all.done.length;
+  const pendingTasks = tasks.filter((t) => !t.done);
+  const test = FILTERS.find((f) => f.key === filter)!.test;
+  const g = groupTasks(tasks.filter(test), today);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -61,26 +73,69 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div>
-          <CardTitle>Tareas</CardTitle>
-          <CardDescription>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:items-start">
+      {/* Panel izquierdo: el filtro, como "Planner" en la referencia */}
+      <nav aria-label="Qué tareas ver" className="grid grid-cols-3 gap-1.5 lg:panel lg:flex lg:flex-col lg:gap-1.5">
+        <p className="hidden px-2 pb-2 text-xl font-medium tracking-tight lg:block">Tareas</p>
+        {FILTERS.map(({ key, label, icon: Icon, test: t }) => {
+          const n = pendingTasks.filter(t).length;
+          const active = filter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(key)}
+              className={cn(
+                "flex min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-transparent px-2 py-2.5 text-[13px] text-ink-2 transition-colors hover:bg-white/50 lg:justify-start lg:gap-2.5 lg:px-4 lg:py-3.5 lg:text-[15px]",
+                active && "border border-white/80 bg-white/70 text-ink shadow-[0_1px_2px_rgba(30,52,84,0.06)] stripes",
+              )}
+            >
+              <Icon className="hidden h-[18px] w-[18px] shrink-0 sm:block lg:h-5 lg:w-5" strokeWidth={1.6} />
+              <span className="truncate">{label}</span>
+              <span className={cn("num rounded-md px-1.5 py-0.5 text-xs font-semibold lg:ml-auto", active ? "bg-ink/[0.08] text-ink" : "bg-ink/[0.04] text-ink-3")}>{n}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Panel derecho: la lista, como "Todo's" */}
+      <section className="min-w-0 lg:panel">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
+          <h2 className="flex items-center gap-2 text-[15px] text-ink">
+            <ListChecks className="h-5 w-5 text-ink-2" strokeWidth={1.7} />
+            Tareas <span className="font-semibold">{FILTERS.find((f) => f.key === filter)!.label}</span>
+          </h2>
+          <p className="text-xs text-ink-3">
             {pending ? `${pending} pendientes` : "Nada pendiente."}
-            {g.overdue.length > 0 && <span className="text-bad"> · {g.overdue.length} atrasadas</span>}
-            {g.today.length > 0 && ` · ${g.today.length} para hoy`}
-          </CardDescription>
+            {all.overdue.length > 0 && <span className="text-bad"> · {all.overdue.length} atrasadas</span>}
+            {all.today.length > 0 && ` · ${all.today.length} para hoy`}
+          </p>
         </div>
-      </CardHeader>
 
       {canSave && (
-        <form onSubmit={add} className="mb-3 grid gap-2">
-          <div className="flex gap-2">
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Nueva tarea: ej. hacer el test 11" aria-label="Nueva tarea" />
-            <Button type="submit" size="icon" aria-label="Agregar tarea" disabled={busy || !title.trim()}>
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
+        <form onSubmit={add} className="mb-4 grid gap-2">
+          <label className="flex h-14 items-center gap-3 rounded-2xl border border-white/80 bg-white/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-white/80 focus-within:ring-4 focus-within:ring-ink/[0.05]">
+            <Plus className="h-5 w-5 shrink-0 text-ink-2" strokeWidth={1.7} />
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              placeholder="Agregar tarea"
+              aria-label="Nueva tarea"
+              enterKeyHint="done"
+              className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-2 focus:outline-none"
+            />
+            <span className="hidden shrink-0 items-center gap-1.5 text-xs text-ink-3 sm:flex">
+              <kbd className="flex h-5 w-5 items-center justify-center rounded-md bg-ink/[0.07]">
+                <CornerDownLeft className="h-3 w-3" />
+              </kbd>
+              Enter para guardar
+            </span>
+            <button type="submit" aria-label="Agregar tarea" disabled={busy || !title.trim()} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink text-white disabled:opacity-30 sm:hidden">
+              <CornerDownLeft className="h-4 w-4" />
+            </button>
+          </label>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="h-8 w-auto flex-1 text-xs" aria-label="Materia">
               <option value="">General</option>
@@ -90,7 +145,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
                 </option>
               ))}
             </Select>
-            <div className="flex rounded-xl border border-border p-0.5 text-xs" role="radiogroup" aria-label="Para cuándo">
+            <div className="flex rounded-xl border border-white/80 bg-white/40 p-0.5 text-xs" role="radiogroup" aria-label="Para cuándo">
               {(
                 [
                   ["hoy", "Hoy"],
@@ -104,7 +159,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
                   role="radio"
                   aria-checked={when === v}
                   onClick={() => setWhen(v)}
-                  className={`rounded-lg px-2.5 py-1 ${when === v ? "bg-ink text-white" : "text-ink-2 hover:bg-surface-muted"}`}
+                  className={`rounded-lg px-2.5 py-1 ${when === v ? "bg-ink text-white" : "text-ink-2 hover:bg-white/60"}`}
                 >
                   {l}
                 </button>
@@ -129,36 +184,32 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
       {msg && <p className="mb-2 text-xs text-good">{msg}</p>}
       {error && <p className="mb-2 text-xs text-bad">{error}</p>}
 
-      {GROUPS.map(({ key, label, tone }) =>
+      {GROUPS.map(({ key, label, tone, open }) =>
         g[key].length ? (
-          <section key={key} className="mt-2 first:mt-0">
-            <h3 className={`text-[11px] font-semibold uppercase tracking-wide ${tone}`}>
-              {label} · {g[key].length}
-            </h3>
-            <ul className="divide-y divide-border">
+          <CollapsibleSection key={key} title={label} count={g[key].length} tone={tone} open={open}>
+            <ul className={TODO_LIST}>
               {g[key].map((t) => (
                 <TaskRow key={t.id} task={t} courses={courses} today={today} canSave={canSave} />
               ))}
             </ul>
-          </section>
+          </CollapsibleSection>
         ) : null,
       )}
       {tasks.length === 0 && <p className="py-4 text-center text-xs text-ink-3">Anotá lo que tenés que hacer y para cuándo. Las de hoy aparecen también en Estudio.</p>}
+      {tasks.length > 0 && g.done.length === tasks.filter(test).length && filter !== "todas" && (
+        <p className="py-4 text-center text-xs text-ink-3">{filter === "sin-dia" ? "Todas tus tareas tienen día." : "Ninguna tarea tiene día todavía."}</p>
+      )}
       {g.done.length > 0 && (
-        <>
-          <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowDone((v) => !v)}>
-            {showDone ? "Ocultar las hechas" : `Ver las ${g.done.length} hechas (últimas 2 semanas)`}
-          </Button>
-          {showDone && (
-            <ul className="divide-y divide-border">
-              {g.done.map((t) => (
-                <TaskRow key={t.id} task={t} courses={courses} today={today} canSave={canSave} />
-              ))}
-            </ul>
-          )}
-        </>
+        <CollapsibleSection title="Hechas" sub="últimas 2 semanas" count={g.done.length}>
+          <ul className={TODO_LIST}>
+            {g.done.map((t) => (
+              <TaskRow key={t.id} task={t} courses={courses} today={today} canSave={canSave} />
+            ))}
+          </ul>
+        </CollapsibleSection>
       )}
       {full && <TaskDialog defaults={{ title, courseId: courseId || null, plannedDate: when === "hoy" ? today : when === "manana" ? addDays(today, 1) : null }} courses={courses} today={today} onClose={() => setFull(false)} />}
-    </Card>
+      </section>
+    </div>
   );
 }

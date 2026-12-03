@@ -15,11 +15,13 @@ export default function MasPage() {
     <div className="space-y-6">
       <PageHeader title="Más" />
       <Card className="p-0">
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border/70">
           {items.map(({ href, label, hint, icon: Icon }) => (
             <li key={href}>
-              <Link href={href} className="flex items-center gap-3 px-5 py-4 text-sm hover:bg-surface-muted">
-                <Icon className="h-5 w-5 text-accent" />
+              <Link href={href} className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-white/50 active:bg-white/70">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.06] text-ink">
+                  <Icon className="h-5 w-5" strokeWidth={1.7} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium text-ink">{label}</span>
                   {hint && <span className="block text-xs text-ink-3">{hint}</span>}

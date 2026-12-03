@@ -61,21 +61,21 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
       </PageHeader>
       {!canSave && <DemoNotice />}
 
-      <nav className="flex gap-1 rounded-xl border border-border bg-surface p-1" aria-label="Secciones">
+      <nav className="glass flex gap-1 rounded-2xl p-1" aria-label="Secciones">
         {TABS.map(({ id, label, icon: Icon }) => (
           <Link
             key={id}
             href={`/estudio/organizar?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium",
-              tab === id ? "bg-ink text-white" : "text-ink-2 hover:bg-surface-muted",
+              "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:py-2 sm:text-sm",
+              tab === id ? "bg-ink text-white shadow-[0_6px_14px_-8px_rgba(17,26,44,0.7)]" : "text-ink-2 hover:bg-white/60",
             )}
           >
-            <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
+            <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" strokeWidth={1.7} />
             <span className="truncate">{label}</span>
             {count[id] > 0 && (
-              <span className={cn("rounded-full px-1.5 text-[10px]", tab === id ? "bg-white/20" : "bg-surface-muted")} title={id === "anotador" ? "Dudas sin resolver" : "Pendientes"}>
+              <span className={cn("absolute right-1.5 top-1 rounded-full px-1.5 text-[10px] sm:static", tab === id ? "bg-white/20" : "bg-ink/[0.07]")} title={id === "anotador" ? "Dudas sin resolver" : "Pendientes"}>
                 {count[id]}
               </span>
             )}

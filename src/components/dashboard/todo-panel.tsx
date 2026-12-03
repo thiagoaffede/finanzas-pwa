@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ChevronDown, ListChecks } from "lucide-react";
+import { ArrowRight, ListChecks } from "lucide-react";
+import { CollapsibleSection as Section } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
 import { formatARS } from "@/lib/finance";
 import { agendaDayLabel, type AgendaDay, type AgendaItem, type AgendaSide, type HomeAlert } from "@/lib/home";
@@ -8,21 +9,6 @@ import type { ISODate } from "@/types/finance";
 
 const DOT: Record<AgendaSide, string> = { plata: "bg-accent", cobro: "bg-good", estudio: "bg-series-5" };
 const ALERT_DOT = { bad: "bg-bad", warn: "bg-warn", accent: "bg-accent", good: "bg-good", neutral: "bg-ink-3" } as const;
-
-/** Sección plegable con contador, como "Unplanned 2" en la referencia. */
-function Section({ title, sub, count, open, children }: { title: string; sub?: string; count: number; open?: boolean; children: React.ReactNode }) {
-  return (
-    <details open={open} className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl px-1 py-2 text-[15px] text-ink hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-        <ChevronDown className="h-4 w-4 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
-        <span className="font-medium">{title}</span>
-        {sub && <span className="text-xs text-ink-3">{sub}</span>}
-        <span className={cn("num rounded-md px-1.5 py-0.5 text-xs font-semibold", count ? "bg-ink/[0.07] text-ink" : "bg-ink/[0.04] text-ink-3")}>{count}</span>
-      </summary>
-      <div className="space-y-2 pb-3 pt-1">{children}</div>
-    </details>
-  );
-}
 
 /** Fila tipo "todo": pastilla de vidrio con el punto de color, el texto y el monto. */
 function Row({ href, children, highlight }: { href?: string; children: React.ReactNode; highlight?: boolean }) {

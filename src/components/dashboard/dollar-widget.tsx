@@ -29,7 +29,7 @@ export function DollarWidget({ compact = false, houses = ["oficial", "bolsa", "b
 
   if (!data) return <div className={cn("h-8 w-48 animate-pulse rounded-lg bg-surface-muted", compact && "w-32")} />;
   if (quotes.length === 0)
-    return <span className="text-xs text-ink-3" title={data.error}>Dólar: sin datos por ahora</span>;
+    return <span className="truncate text-xs text-ink-3" title={data.error}>Dólar: sin datos por ahora</span>;
 
   return (
     <div className="flex items-center gap-4 overflow-x-auto text-xs">

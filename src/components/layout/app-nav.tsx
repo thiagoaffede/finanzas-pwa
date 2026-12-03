@@ -2,60 +2,118 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Wallet } from "lucide-react";
+import { LogOut, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM } from "./nav-items";
+import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+/** La sección en la que estás (para el encabezado). */
+function currentItem(pathname: string): NavItem | null {
+  return [...NAV_ITEMS, SETTINGS_ITEM, MORE_ITEM].find((i) => isActive(pathname, i.href)) ?? null;
+}
+
+/** Ícono de la barra lateral, con el nombre al pasar el mouse. */
+function RailLink({ item, active }: { item: NavItem; active: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-label={item.label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group relative flex h-12 w-12 items-center justify-center rounded-2xl text-ink-2 transition-colors hover:bg-ink/[0.05] hover:text-ink",
+        active && "bg-ink/[0.07] text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)]",
+      )}
+    >
+      <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
+      <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        {item.label}
+      </span>
+    </Link>
+  );
 }
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface px-4 py-6 lg:flex">
-      <Link href="/" className="mb-8 flex items-center gap-2 px-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-white">
-          <Wallet className="h-4 w-4" />
-        </span>
-        <span className="text-[15px] font-semibold tracking-tight">Mis Finanzas</span>
-      </Link>
-      <nav className="flex flex-col gap-1">
-        {[...NAV_ITEMS, SETTINGS_ITEM].map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-2 transition-colors hover:bg-surface-muted hover:text-ink",
-              isActive(pathname, href) && "bg-surface-muted font-medium text-ink",
-            )}
+    <aside className="sticky top-0 hidden h-dvh shrink-0 p-4 pr-0 lg:block">
+      <div className="glass flex h-full w-20 flex-col items-center gap-2 rounded-[28px] py-4">
+        <Link
+          href="/"
+          aria-label="Mis Finanzas"
+          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-white shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]"
+        >
+          <Wallet className="h-6 w-6" strokeWidth={1.6} />
+        </Link>
+        <nav className="flex flex-col items-center gap-1.5">
+          {NAV_ITEMS.map((item) => (
+            <RailLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col items-center gap-1.5">
+          <RailLink item={SETTINGS_ITEM} active={isActive(pathname, SETTINGS_ITEM.href)} />
+          <button
+            type="button"
+            aria-label="Salir"
+            title="Salir"
+            onClick={async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              router.replace("/login");
+              router.refresh();
+            }}
+            className="flex h-12 w-12 items-center justify-center rounded-2xl text-ink-3 hover:bg-ink/[0.05] hover:text-ink"
           >
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <button
-        type="button"
-        onClick={async () => {
-          await fetch("/api/auth/logout", { method: "POST" });
-          router.replace("/login");
-          router.refresh();
-        }}
-        className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-3 hover:bg-surface-muted hover:text-ink"
-      >
-        <LogOut className="h-4 w-4" /> Salir
-      </button>
+            <LogOut className="h-5 w-5" strokeWidth={1.6} />
+          </button>
+        </div>
+      </div>
     </aside>
   );
 }
 
+/** Encabezado: en la compu, "Mis Finanzas · Sección"; en el celu, una barra de app con la sección. */
+export function AppHeader({ children }: { children?: React.ReactNode }) {
+  const pathname = usePathname();
+  const item = currentItem(pathname);
+  return (
+    <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:static lg:pt-0">
+      <div className="mx-3 mt-2 flex h-14 items-center gap-3 rounded-[22px] px-3 max-lg:glass-bar lg:mx-0 lg:mt-0 lg:h-16 lg:px-10">
+        <Link href="/" aria-label="Inicio" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-white lg:hidden">
+          <Wallet className="h-[18px] w-[18px]" strokeWidth={1.7} />
+        </Link>
+        <p className="min-w-0 truncate text-[15px] tracking-tight text-ink-2">
+          <span className="hidden lg:inline">Mis Finanzas </span>
+          <span className="font-semibold text-ink lg:hidden">{item?.short === "Inicio" ? "Tu día" : (item?.short ?? "Mis Finanzas")}</span>
+          <span className="hidden font-semibold text-ink lg:inline">{item?.label ?? ""}</span>
+        </p>
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          {children}
+          <Link
+            href="/configuracion"
+            aria-label="Configuración"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-2 hover:bg-ink/[0.05] hover:text-ink lg:hidden"
+          >
+            <Settings className="h-[18px] w-[18px]" strokeWidth={1.7} />
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Barra de abajo del celu: flotante, como en una app. */
 export function BottomNav() {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      <ul className="mx-auto grid max-w-lg grid-cols-5">
+    <nav
+      aria-label="Secciones"
+      className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] select-none lg:hidden"
+    >
+      <ul className="glass-bar mx-auto grid max-w-md grid-cols-5 rounded-[26px] px-1.5 py-1.5">
         {[...NAV_ITEMS.filter((i) => i.bottom), MORE_ITEM].map(({ href, short, icon: Icon }) => {
           const active =
             href === MORE_ITEM.href
@@ -63,8 +121,22 @@ export function BottomNav() {
               : isActive(pathname, href);
           return (
             <li key={href}>
-              <Link href={href} className={cn("flex flex-col items-center gap-1 py-2.5 text-[11px] text-ink-3", active && "text-ink")}>
-                <Icon className={cn("h-5 w-5", active && "text-accent")} />
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 rounded-[20px] py-1.5 text-[10.5px] font-medium text-ink-3 transition-transform active:scale-90",
+                  active && "text-ink",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-8 w-12 items-center justify-center rounded-full transition-colors",
+                    active && "bg-ink text-white shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
+                  )}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 1.9 : 1.6} />
+                </span>
                 {short}
               </Link>
             </li>

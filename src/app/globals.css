@@ -1,22 +1,25 @@
 @import "tailwindcss";
 
-/* Paleta clara minimalista. Los colores de gráficos siguen una paleta validada para daltonismo. */
+/*
+ * Estilo "Planner": vidrio claro sobre fondo gris azulado, tinta azul marino.
+ * Los colores de estado y de gráficos siguen una paleta validada para daltonismo.
+ */
 @theme {
-  --color-background: #f7f7f5;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f1f1ee;
-  --color-border: #e6e5e1;
-  --color-ink: #141413;
-  --color-ink-2: #52514e;
-  --color-ink-3: #8a8984;
+  --color-background: #e4eaf0;
+  --color-surface: #fbfcfd;
+  --color-surface-muted: #edf1f5;
+  --color-border: #dce3ea;
+  --color-ink: #111a2c;
+  --color-ink-2: #4b5567;
+  --color-ink-3: #8790a0;
   --color-accent: #2a78d6;
-  --color-accent-soft: #e8f1fc;
+  --color-accent-soft: #e5eefa;
   --color-good: #0f7b3e;
-  --color-good-soft: #e6f4ec;
+  --color-good-soft: #e3f2ea;
   --color-warn: #a35f00;
-  --color-warn-soft: #fdf2dc;
+  --color-warn-soft: #fbf0db;
   --color-bad: #c22f2e;
-  --color-bad-soft: #fbe9e8;
+  --color-bad-soft: #fae7e6;
   --color-series-1: #2a78d6;
   --color-series-2: #eb6834;
   --color-series-3: #1baf7a;
@@ -24,18 +27,64 @@
   --color-series-5: #6250d6;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius-card: 1rem;
+  --radius-card: 1.5rem;
 }
 
 html {
   background: var(--color-background);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 body {
-  background: var(--color-background);
+  min-height: 100dvh;
+  background:
+    radial-gradient(60rem 40rem at -10% -15%, rgba(255, 255, 255, 0.95), transparent 60%),
+    radial-gradient(50rem 40rem at 110% 120%, rgba(203, 215, 228, 0.9), transparent 60%),
+    linear-gradient(160deg, #eef2f6 0%, #e2e8ee 55%, #d8e0e8 100%);
+  background-attachment: fixed;
   font-feature-settings: "tnum" 1, "cv11" 1;
+}
+
+/* Tarjeta de vidrio: blanco translúcido, desenfoque, borde claro y sombra azulada. */
+@utility glass {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 30px -16px rgba(30, 52, 84, 0.22),
+    0 1px 2px rgba(30, 52, 84, 0.04);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+
+  @media (min-width: 1024px) {
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: rgba(251, 252, 253, 0.97);
+  }
+}
+
+/* Vidrio más opaco para barras flotantes (se lee bien sobre cualquier contenido). */
+@utility glass-bar {
+  background: rgba(250, 252, 254, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 32px -12px rgba(30, 52, 84, 0.3);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: rgba(251, 252, 253, 0.98);
+  }
+}
+
+/* Rayado suave para lo seleccionado, como en la referencia. */
+@utility stripes {
+  background-image: repeating-linear-gradient(135deg, rgba(17, 26, 44, 0.035) 0 1px, transparent 1px 7px);
 }
 
 .num {
@@ -65,3 +114,12 @@ body {
 .rich-note code { background: var(--color-surface-muted); border-radius: 0.3em; padding: 0.1em 0.3em; font-size: 0.9em; }
 .rich-note pre { background: var(--color-surface-muted); border-radius: 0.5rem; padding: 0.6em 0.8em; font-size: 0.85em; overflow-x: auto; }
 .rich-note p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--color-ink-3); float: left; height: 0; pointer-events: none; }
+
+/* Panel grande (como "Planner" y "Todo's" en la referencia): contiene tarjetas. */
+@utility panel {
+  background: rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 2rem;
+  padding: 1.5rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}

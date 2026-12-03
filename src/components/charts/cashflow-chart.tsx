@@ -44,7 +44,7 @@ export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; h
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "#52514e" }} />
           <Bar dataKey="ingresos" name="Ingresos" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
           <Bar dataKey="egresos" name="Egresos" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Line dataKey="saldo" name="Saldo al cierre" stroke="#141413" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} type="monotone" />
+          <Line dataKey="saldo" name="Saldo al cierre" stroke="#111a2c" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} type="monotone" />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

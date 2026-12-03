@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  // Ojo: "/plan" no tiene que marcar "/planificacion".
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /** La sección en la que estás (para el encabezado). */

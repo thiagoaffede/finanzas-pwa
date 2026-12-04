@@ -7,8 +7,11 @@ import { installmentPlan } from "@/lib/finance/cashflow";
 import { getDb, hasDatabase } from "@/lib/db";
 import type { Db } from "./db-type";
 import * as repo from "./repository";
+import { isSpendableAccount } from "./account-kinds";
 import * as demo from "@/lib/demo-data";
 import { PROVIDER_NAME } from "@/lib/labels";
+
+export { isSpendableAccount };
 
 /**
  * Todo lo que las pantallas necesitan, en un solo modelo.
@@ -153,9 +156,10 @@ export function isVariableSpend(t: { paymentMethod: PaymentMethod; billId?: stri
   return !t.isIncome && !t.billId && t.paymentMethod !== "cuotas" && t.paymentMethod !== "tarjeta";
 }
 
-/** Plata disponible hoy: suma de cuentas (sin tarjetas) si las cargaste; si no, el saldo de Configuración. */
+
+/** Plata disponible hoy: suma de cuentas (sin tarjetas ni plazos fijos) si las cargaste; si no, el saldo de Configuración. */
 export function availableBalance(ctx: Pick<FinanceContext, "accounts" | "settings">): { cents: number; source: "cuentas" | "configuracion" } {
-  const cash = ctx.accounts.filter((a) => a.kind !== "tarjeta" && (a.currency ?? "ARS") === "ARS");
+  const cash = ctx.accounts.filter(isSpendableAccount);
   if (cash.length) return { cents: cash.reduce((s, a) => s + a.balanceCents, 0), source: "cuentas" };
   return { cents: ctx.settings.openingBalanceCents, source: "configuracion" };
 }

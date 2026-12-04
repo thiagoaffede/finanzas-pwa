@@ -16,6 +16,8 @@ import { readQueue, type QueuedTransaction } from "@/lib/offline-queue";
 import { formatARS, formatUSD } from "@/lib/finance/money";
 import { send } from "@/lib/client-api";
 import type { TransferView, TxView } from "@/lib/data/context";
+import type { MovementFilters } from "@/lib/data/repository";
+import { MovementFiltersBar } from "./movement-filters";
 
 const METHOD: Record<string, string> = { contado: "Efectivo", debito: "Débito", tarjeta: "Tarjeta", cuotas: "Cuotas", transferencia: "Transf." };
 const fmtDate = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
@@ -30,7 +32,11 @@ export function MovementsView({
   nextPayday,
   transfers = [],
   budgets = [],
+  filters = null,
+  month,
 }: {
+  filters?: MovementFilters | null;
+  month?: string;
   budgets?: BudgetHint[];
   transfers?: TransferView[];
   transactions: TxView[];
@@ -46,9 +52,10 @@ export function MovementsView({
   const router = useRouter();
   const [local, setLocal] = useState<QueuedTransaction[]>([]);
   useEffect(() => queueMicrotask(() => setLocal(readQueue())), []);
+  const shownLocal = filters ? [] : local;
 
   const rows = [
-    ...local.map((t) => ({
+    ...shownLocal.map((t) => ({
       id: t.clientId,
       date: t.date,
       description: t.description ?? "",
@@ -99,11 +106,12 @@ export function MovementsView({
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
-            <CardTitle>Movimientos del mes</CardTitle>
+            <CardTitle>{filters ? `${rows.length === 300 ? "Más de 300" : rows.length} ${rows.length === 1 ? "resultado" : "resultados"}` : "Movimientos del mes"}</CardTitle>
             <span className="num text-xs text-ink-3">Neto {formatARS(net)}</span>
           </CardHeader>
+          {month && <MovementFiltersBar filters={filters} month={month} accounts={accounts} />}
           {items.length === 0 ? (
-            <p className="text-sm text-ink-3">Todavía no cargaste movimientos este mes.</p>
+            <p className="text-sm text-ink-3">{filters ? "No hay movimientos con esos filtros." : "Todavía no cargaste movimientos este mes."}</p>
           ) : (
             <ul className="divide-y divide-border">
               {items.map((it) => {

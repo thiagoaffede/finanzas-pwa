@@ -102,6 +102,17 @@ describe("repositorio (PGlite)", () => {
     await repo.deleteBill(db, b.id);
   });
 
+  it("buscar movimientos: texto en todos los meses, categoría y tipo", async () => {
+    await repo.createTransaction(db, { date: "2026-08-03", amountCents: 5_000_00, category: "Comida", description: "Super Coto", paymentMethod: "debito", installmentsCount: 1, isIncome: false, owedCents: 0 });
+    await repo.createTransaction(db, { date: "2026-11-05", amountCents: 7_000_00, category: "Comida", description: "coto online", paymentMethod: "debito", installmentsCount: 1, isIncome: false, owedCents: 0 });
+    const coto = await repo.searchTransactions(db, { q: "COTO" });
+    expect(coto.map((t) => t.date)).toEqual(["2026-11-05", "2026-08-03"]);
+    expect(await repo.searchTransactions(db, { q: "coto", month: "2026-08" })).toHaveLength(1);
+    expect(await repo.searchTransactions(db, { q: "coto", type: "ingreso" })).toHaveLength(0);
+    expect(await repo.searchTransactions(db, { q: "100%" })).toHaveLength(0);
+    for (const t of coto) await repo.deleteTransaction(db, t.id);
+  });
+
   it("transferencias: mueven saldo entre cuentas sin ser gasto ni ingreso", async () => {
     const banco = await repo.createAccount(db, { name: "Banco T", kind: "banco", balanceCents: 100_000_00 });
     const mp = await repo.createAccount(db, { name: "Billetera T", kind: "billetera", balanceCents: 10_000_00 });

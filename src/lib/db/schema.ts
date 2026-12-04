@@ -31,7 +31,7 @@ const timestamps = {
 
 // ─── Enums ──────────────────────────────────────────────────────────────────
 export const currencyEnum = pgEnum("currency", ["ARS", "USD"]);
-export const accountKindEnum = pgEnum("account_kind", ["efectivo", "banco", "billetera", "tarjeta", "reserva"]);
+export const accountKindEnum = pgEnum("account_kind", ["efectivo", "banco", "billetera", "tarjeta", "reserva", "plazo_fijo"]);
 export const billProviderEnum = pgEnum("bill_provider", ["EDES", "CAMUZZI", "BVC", "PERSONAL", "OTRO"]);
 export const billStatusEnum = pgEnum("bill_status", ["pending", "paid", "overdue"]);
 export const paymentMethodEnum = pgEnum("payment_method", ["contado", "debito", "tarjeta", "cuotas", "transferencia"]);
@@ -51,6 +51,11 @@ export const accounts = pgTable("accounts", {
   /** Tarjetas: día de cierre y de vencimiento del resumen. */
   closingDay: integer("closing_day"),
   dueDay: integer("due_day"),
+  /** Tasa nominal anual en puntos básicos (32,5 % = 3250): plazo fijo o cuenta remunerada. */
+  annualRateBps: integer("annual_rate_bps"),
+  /** Plazo fijo: fecha de constitución y plazo en días. */
+  startDate: date("start_date"),
+  termDays: integer("term_days"),
   archived: boolean("archived").notNull().default(false),
   ...timestamps,
 });
@@ -262,7 +267,18 @@ export const goalContributions = pgTable("goal_contributions", {
     .notNull()
     .references(() => goals.id, { onDelete: "cascade" }),
   date: date("date").notNull(),
+  /** En la moneda del objetivo. */
   amountCents: cents("amount_cents").notNull(),
+  /** Cuenta de la que sale la plata (se descuenta de su saldo). Null = ya estaba aparte. */
+  fromAccountId: uuid("from_account_id").references(() => accounts.id),
+  /** Lo que sale de la cuenta origen si es de otra moneda que el objetivo. */
+  fromAmountCents: cents("from_amount_cents"),
+  /** Cuenta propia a la que va (suma a su saldo), si va a una. */
+  toAccountId: uuid("to_account_id").references(() => accounts.id),
+  /** Adónde fue a parar si no es una cuenta: plazo fijo, FCI, efectivo guardado... */
+  destination: text("destination"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // ─── Documentos (PDF/fotos) ─────────────────────────────────────────────────

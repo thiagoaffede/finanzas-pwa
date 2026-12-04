@@ -11,6 +11,8 @@ import { send } from "@/lib/client-api";
 import { formatARS, formatUSD } from "@/lib/finance/money";
 import { todayAR } from "@/lib/finance/dates";
 import { cn } from "@/lib/utils";
+import { parseRatePct } from "@/lib/finance/interest";
+import { FixedTermPreview, RateInput } from "./fixed-term";
 import type { GoalContributionView } from "@/lib/data/repository";
 
 type Currency = "ARS" | "USD";
@@ -18,9 +20,10 @@ type Account = { id: string; name: string; kind: string; balanceCents: number; c
 type Goal = { id: string; name: string; currency?: Currency; contributions: GoalContributionView[] };
 
 /** Lugares comunes donde queda la plata de un objetivo cuando no es una cuenta cargada. */
-const PLACES = ["Plazo fijo", "FCI / inversión", "Efectivo guardado"];
+const PLACES = ["FCI / inversión", "Efectivo guardado"];
 const NONE = "none";
 const OTHER = "other";
+const NEW_FIXED = "new-fixed";
 
 const money = (cur: Currency | undefined) => (cur === "USD" ? formatUSD : formatARS);
 const fmtDate = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
@@ -127,6 +130,9 @@ function ContributionDialog({
   const [place, setPlace] = useState(initialPlace);
   const [otherPlace, setOtherPlace] = useState(initialPlace === OTHER ? (c?.destination ?? "") : "");
   const [date, setDate] = useState(c?.date ?? todayAR());
+  const [pfName, setPfName] = useState("Plazo fijo");
+  const [pfRate, setPfRate] = useState("");
+  const [pfDays, setPfDays] = useState("30");
   const [note, setNote] = useState(c?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,16 +148,37 @@ function ContributionDialog({
     if (!from) return setError(withdraw ? "Elegí a qué cuenta vuelve la plata." : "Elegí de qué cuenta sale la plata.");
     if (!place) return setError(withdraw ? "Elegí de dónde sacás la plata." : "Elegí adónde va la plata.");
     if (place === OTHER && !otherPlace.trim()) return setError("Escribí adónde va (ej. cuenta del broker).");
+    const newFixed = place === NEW_FIXED && !withdraw;
+    const pfBps = parseRatePct(pfRate);
+    if (newFixed && (pfBps === null || !Number(pfDays))) return setError("Poné la tasa y los días del plazo fijo.");
     if (fx && fromAmount <= 0) return setError(`Poné cuántos ${fromCur === "USD" ? "dólares" : "pesos"} ${withdraw ? "volvieron a" : "salieron de"} la cuenta.`);
     setBusy(true);
     setError(null);
+    let toAccountId = place.startsWith("acc:") ? place.slice(4) : null;
+    if (newFixed) {
+      // El plazo fijo arranca en cero: el aporte le pasa la plata desde la cuenta elegida.
+      const created = await send<{ id: string }>("/api/accounts", "POST", {
+        name: pfName.trim() || "Plazo fijo",
+        kind: "plazo_fijo",
+        currency: goalCur,
+        balanceCents: 0,
+        annualRateBps: pfBps,
+        termDays: Number(pfDays),
+        startDate: date,
+      });
+      if (!created.ok) {
+        setBusy(false);
+        return setError(created.error);
+      }
+      toAccountId = created.data.id;
+    }
     const body = {
       date,
       amountCents: withdraw ? -amount : amount,
       fromAccountId: from === NONE ? null : from,
       fromAmountCents: fx ? fromAmount : null,
-      toAccountId: place.startsWith("acc:") ? place.slice(4) : null,
-      destination: place.startsWith("acc:") || place === NONE ? null : place === OTHER ? otherPlace.trim() : place,
+      toAccountId,
+      destination: toAccountId || place === NONE ? null : place === OTHER ? otherPlace.trim() : place,
       note: note.trim() || null,
     };
     const url = `/api/goals/${goal.id}/contributions`;
@@ -184,7 +211,9 @@ function ContributionDialog({
           ? `Se suma al saldo de ${fromAcc.name}.`
           : `Se descuenta del saldo de ${fromAcc.name}.`
         : undefined;
-  const placeHint = place.startsWith("acc:")
+  const placeHint = place === NEW_FIXED
+    ? "Se crea el plazo fijo en tus cuentas con esta plata, y te avisa cuánto cobrás."
+    : place.startsWith("acc:")
     ? withdraw
       ? "Sale del saldo de esa cuenta."
       : "Se suma al saldo de esa cuenta (como una transferencia)."
@@ -247,6 +276,7 @@ function ContributionDialog({
             <option value="" disabled>
               Elegí un destino
             </option>
+            {!withdraw && <option value={NEW_FIXED}>Nuevo plazo fijo…</option>}
             {PLACES.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -265,6 +295,22 @@ function ContributionDialog({
             <option value={NONE}>Sin especificar</option>
           </Select>
         </Field>
+        {place === NEW_FIXED && !withdraw && (
+          <>
+            <Field label="Nombre del plazo fijo">
+              <Input value={pfName} onChange={(e) => setPfName(e.target.value)} maxLength={60} placeholder="Ej. Plazo fijo Nación" />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Tasa (TNA)">
+                <RateInput value={pfRate} onChange={setPfRate} />
+              </Field>
+              <Field label="Plazo (días)">
+                <Input inputMode="numeric" className="num" value={pfDays} onChange={(e) => setPfDays(e.target.value.replace(/\D/g, ""))} />
+              </Field>
+            </div>
+            <FixedTermPreview principalCents={amount} rateText={pfRate} termDays={Number(pfDays)} startDate={date} currency={goalCur} />
+          </>
+        )}
         {place === OTHER && (
           <Field label="¿Cuál?">
             <Input value={otherPlace} onChange={(e) => setOtherPlace(e.target.value)} maxLength={80} placeholder="Ej. Cuenta del broker" />

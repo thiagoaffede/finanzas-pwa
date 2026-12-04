@@ -15,3 +15,4 @@ export * from "./budget";
 export * from "./card";
 export * from "./report";
 export * from "./money-plan";
+export * from "./interest";

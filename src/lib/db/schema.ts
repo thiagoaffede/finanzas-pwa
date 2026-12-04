@@ -31,7 +31,7 @@ const timestamps = {
 
 // ─── Enums ──────────────────────────────────────────────────────────────────
 export const currencyEnum = pgEnum("currency", ["ARS", "USD"]);
-export const accountKindEnum = pgEnum("account_kind", ["efectivo", "banco", "billetera", "tarjeta", "reserva"]);
+export const accountKindEnum = pgEnum("account_kind", ["efectivo", "banco", "billetera", "tarjeta", "reserva", "plazo_fijo"]);
 export const billProviderEnum = pgEnum("bill_provider", ["EDES", "CAMUZZI", "BVC", "PERSONAL", "OTRO"]);
 export const billStatusEnum = pgEnum("bill_status", ["pending", "paid", "overdue"]);
 export const paymentMethodEnum = pgEnum("payment_method", ["contado", "debito", "tarjeta", "cuotas", "transferencia"]);
@@ -51,6 +51,11 @@ export const accounts = pgTable("accounts", {
   /** Tarjetas: día de cierre y de vencimiento del resumen. */
   closingDay: integer("closing_day"),
   dueDay: integer("due_day"),
+  /** Tasa nominal anual en puntos básicos (32,5 % = 3250): plazo fijo o cuenta remunerada. */
+  annualRateBps: integer("annual_rate_bps"),
+  /** Plazo fijo: fecha de constitución y plazo en días. */
+  startDate: date("start_date"),
+  termDays: integer("term_days"),
   archived: boolean("archived").notNull().default(false),
   ...timestamps,
 });

@@ -9,6 +9,12 @@ const input = z.object({
   kind: z.enum(accounts.kind.enumValues),
   balanceCents: z.number().int(),
   currency: z.enum(["ARS", "USD"]).default("ARS"),
+  /** TNA en puntos básicos (32,5 % = 3250). */
+  annualRateBps: z.number().int().min(0).max(100_000).nullish(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  termDays: z.number().int().min(1).max(3650).nullish(),
+  /** Cuenta de la que sale la plata para armarla (ej. plazo fijo con plata del banco). */
+  fromAccountId: z.string().uuid().nullish(),
 });
 
 export async function GET() {

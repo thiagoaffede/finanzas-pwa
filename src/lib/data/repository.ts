@@ -756,6 +756,11 @@ export interface AccountView {
   currency: "ARS" | "USD";
   closingDay: number | null;
   dueDay: number | null;
+  /** TNA en puntos básicos (plazo fijo o cuenta remunerada). */
+  annualRateBps?: number | null;
+  /** Plazo fijo: constitución y plazo. */
+  startDate?: ISODate | null;
+  termDays?: number | null;
 }
 
 export async function listAccounts(db: Db): Promise<AccountView[]> {
@@ -815,15 +820,90 @@ export async function listAccounts(db: Db): Promise<AccountView[]> {
     currency: r.currency,
     closingDay: r.closingDay,
     dueDay: r.dueDay,
+    annualRateBps: r.annualRateBps,
+    startDate: r.startDate,
+    termDays: r.termDays,
   }));
 }
 
-export async function createAccount(db: Db, a: { name: string; kind: AccountKind; balanceCents: number; currency?: "ARS" | "USD" }) {
+export interface AccountInterestFields {
+  annualRateBps?: number | null;
+  startDate?: ISODate | null;
+  termDays?: number | null;
+}
+
+/**
+ * Alta de cuenta. Con `fromAccountId` la plata sale de otra cuenta (ej. armar un plazo fijo con
+ * plata del banco): la nueva arranca en cero y se registra una transferencia por el saldo.
+ */
+export async function createAccount(
+  db: Db,
+  a: { name: string; kind: AccountKind; balanceCents: number; currency?: "ARS" | "USD"; fromAccountId?: string | null; date?: ISODate } & AccountInterestFields,
+) {
+  const fromOther = Boolean(a.fromAccountId && a.balanceCents > 0);
   const [row] = await db
     .insert(s.accounts)
-    .values({ name: a.name, kind: a.kind, currency: a.currency ?? "ARS", openingBalanceCents: a.balanceCents, balanceSetAt: new Date() })
+    .values({
+      name: a.name,
+      kind: a.kind,
+      currency: a.currency ?? "ARS",
+      openingBalanceCents: fromOther ? 0 : a.balanceCents,
+      balanceSetAt: new Date(),
+      annualRateBps: a.annualRateBps ?? null,
+      startDate: a.startDate ?? null,
+      termDays: a.termDays ?? null,
+    })
     .returning();
+  if (fromOther) {
+    // Un instante después, para que la transferencia cuente sobre el saldo recién fijado.
+    await db.insert(s.transfers).values({
+      date: a.date ?? a.startDate ?? new Date().toISOString().slice(0, 10),
+      fromAccountId: a.fromAccountId!,
+      toAccountId: row.id,
+      amountCents: a.balanceCents,
+      note: a.kind === "plazo_fijo" ? `Plazo fijo ${a.name}` : `Apertura de ${a.name}`,
+      createdAt: new Date(row.balanceSetAt.getTime() + 1),
+    });
+  }
   return row;
+}
+
+/**
+ * Cobrar un plazo fijo vencido. Lo que cobraste por encima del capital entra como ingreso
+ * ("Intereses"). Después, o se renueva (mismo plazo fijo con capital + intereses), o la plata
+ * pasa a otra cuenta y el plazo fijo se archiva.
+ */
+export async function collectFixedTerm(
+  db: Db,
+  id: string,
+  c: { date: ISODate; receivedCents: number; toAccountId?: string | null; renew?: { termDays: number; annualRateBps: number } | null },
+) {
+  const acc = (await listAccounts(db)).find((a) => a.id === id);
+  if (!acc || acc.kind !== "plazo_fijo") return { error: "Plazo fijo no encontrado" } as const;
+  if (!c.renew && !c.toAccountId) return { error: "Elegí a qué cuenta va la plata." } as const;
+  const diff = c.receivedCents - acc.balanceCents;
+  if (diff !== 0) {
+    await db.insert(s.transactions).values({
+      date: c.date,
+      amountCents: Math.abs(diff),
+      currency: acc.currency,
+      isIncome: diff > 0,
+      category: "Intereses",
+      description: `Intereses ${acc.name}`,
+      accountId: id,
+      paymentMethod: "transferencia",
+    });
+  }
+  if (c.renew) {
+    await db
+      .update(s.accounts)
+      .set({ startDate: c.date, termDays: c.renew.termDays, annualRateBps: c.renew.annualRateBps, updatedAt: new Date() })
+      .where(eq(s.accounts.id, id));
+    return { ok: true, interestCents: diff } as const;
+  }
+  await db.insert(s.transfers).values({ date: c.date, fromAccountId: id, toAccountId: c.toAccountId!, amountCents: c.receivedCents, note: `Cobro ${acc.name}` });
+  await db.update(s.accounts).set({ archived: true, updatedAt: new Date() }).where(eq(s.accounts.id, id));
+  return { ok: true, interestCents: diff } as const;
 }
 
 /** Fija el saldo actual (lo que ves en el banco hoy). Los movimientos anteriores dejan de contar. */
@@ -837,7 +917,7 @@ export async function setAccountBalance(db: Db, id: string, balanceCents: number
   return row ?? null;
 }
 
-export async function updateAccount(db: Db, id: string, patch: { name?: string; archived?: boolean; closingDay?: number | null; dueDay?: number | null }) {
+export async function updateAccount(db: Db, id: string, patch: { name?: string; archived?: boolean; closingDay?: number | null; dueDay?: number | null } & AccountInterestFields) {
   const [row] = await db.update(s.accounts).set({ ...patch, updatedAt: new Date() }).where(eq(s.accounts.id, id)).returning();
   return row ?? null;
 }

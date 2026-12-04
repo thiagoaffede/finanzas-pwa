@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Check, Pencil, Plus, X } from "lucide-react";
+import { ArrowRightLeft, HandCoins, Pencil, Plus } from "lucide-react";
 import { TransferDialog } from "./transfer-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,20 +11,29 @@ import { MoneyInput } from "./money-input";
 import { send } from "@/lib/client-api";
 import { formatARS, formatUSD } from "@/lib/finance/money";
 import type { AccountKind, AccountView } from "@/lib/data/repository";
+import { todayAR } from "@/lib/finance/dates";
+import { parseRatePct } from "@/lib/finance/interest";
+import { isSpendableAccount } from "@/lib/data/account-kinds";
+import { AccountEditDialog, CollectDialog, FixedTermPreview, RateInput, hasRate, interestLines } from "./fixed-term";
 
 export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
   banco: "Banco",
   billetera: "Billetera virtual",
   efectivo: "Efectivo",
   reserva: "Ahorro / reserva",
+  plazo_fijo: "Plazo fijo",
   tarjeta: "Tarjeta de crédito",
 };
 
 /** Cuentas con su saldo: alta, ajuste de saldo y archivo. */
 export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]; canSave: boolean }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [value, setValue] = useState(0);
+  const [editing, setEditing] = useState<AccountView | null>(null);
+  const [collecting, setCollecting] = useState<AccountView | null>(null);
+  const [rate, setRate] = useState("");
+  const [termDays, setTermDays] = useState("30");
+  const [startDate, setStartDate] = useState(todayAR());
+  const [from, setFrom] = useState("");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<AccountKind>("banco");
@@ -34,8 +43,11 @@ export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]
   const [error, setError] = useState<string | null>(null);
   const [transferring, setTransferring] = useState(false);
 
-  const cash = accounts.filter((a) => a.kind !== "tarjeta" && a.currency !== "USD");
+  const today = todayAR();
+  const cash = accounts.filter(isSpendableAccount);
   const total = cash.reduce((s, a) => s + a.balanceCents, 0);
+  const fixed = accounts.filter((a) => a.kind === "plazo_fijo" && a.currency !== "USD").reduce((s, a) => s + a.balanceCents, 0);
+  const pf = kind === "plazo_fijo";
   const usd = accounts.filter((a) => a.currency === "USD").reduce((s, a) => s + a.balanceCents, 0);
   const hasUsd = accounts.some((a) => a.currency === "USD");
 
@@ -66,8 +78,12 @@ export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]
                     {" "}
                     y <span className="num font-medium text-ink">{formatUSD(usd)}</span>
                   </>
-                )}{" "}
-                · los pesos se usan como saldo del flujo de caja
+                )}
+                {fixed > 0 && (
+                  <span className="block">
+                    En plazo fijo <span className="num font-medium text-ink">{formatARS(fixed)}</span>
+                  </span>
+                )}
               </>
             ) : (
               "Cargá dónde tenés la plata (banco, billetera, efectivo) para seguir el saldo de cada una."
@@ -90,67 +106,42 @@ export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]
 
       {accounts.length > 0 && (
         <ul className="divide-y divide-border text-sm">
-          {accounts.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-              <div className="min-w-0 flex-1 basis-32">
-                <p className="font-medium">{a.name}</p>
-                <p className="text-[11px] text-ink-3">
-                  {ACCOUNT_KIND_LABEL[a.kind]}
-                  {a.currency === "USD" ? " · dólares" : ""}
-                </p>
-              </div>
-              {editing === a.id ? (
-                <>
-                  <div className="w-40">
-                    <MoneyInput valueCents={a.balanceCents} onChange={setValue} currency={a.currency} />
-                  </div>
-                  <Button
-                    size="sm"
-                    aria-label="Guardar saldo"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await run(`/api/accounts/${a.id}`, "PATCH", { balanceCents: a.kind === "tarjeta" ? -Math.abs(value) : value })) setEditing(null);
-                    }}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button size="sm" variant="ghost" aria-label="Cancelar" onClick={() => setEditing(null)}>
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                  <button className="w-full text-left text-[11px] text-ink-3 hover:text-bad" disabled={busy} onClick={() => run(`/api/accounts/${a.id}`, "PATCH", { archived: true })}>
-                    Archivar esta cuenta
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className={`num font-medium ${a.balanceCents < 0 ? "text-bad" : ""}`}>
-                    {a.kind === "tarjeta" && a.balanceCents < 0 ? `Debés ${formatARS(-a.balanceCents)}` : (a.currency === "USD" ? formatUSD : formatARS)(a.balanceCents)}
-                  </span>
-                  {canSave && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label="Ajustar saldo"
-                      title="Ajustar al saldo real"
-                      onClick={() => {
-                        setValue(Math.abs(a.balanceCents));
-                        setEditing(a.id);
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
+          {accounts.map((a) => {
+            const info = interestLines(a, today);
+            return (
+              <li key={a.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{a.name}</p>
+                  <p className="text-[11px] text-ink-3">
+                    {ACCOUNT_KIND_LABEL[a.kind]}
+                    {a.currency === "USD" ? " · dólares" : ""}
+                    {info ? ` · ${info.main}` : ""}
+                  </p>
+                  {info?.extra && <p className="text-[11px] text-good">{info.extra}</p>}
+                  {canSave && info?.matured && (
+                    <Button size="sm" variant="accent" className="mt-1.5" onClick={() => setCollecting(a)}>
+                      <HandCoins className="h-3.5 w-3.5" /> Cobrar
                     </Button>
                   )}
-                </>
-              )}
-            </li>
-          ))}
+                </div>
+                <span className={`num shrink-0 font-medium ${a.balanceCents < 0 ? "text-bad" : ""}`}>
+                  {a.kind === "tarjeta" && a.balanceCents < 0 ? `Debés ${formatARS(-a.balanceCents)}` : (a.currency === "USD" ? formatUSD : formatARS)(a.balanceCents)}
+                </span>
+                {canSave && (
+                  <Button size="sm" variant="ghost" aria-label={`Editar ${a.name}`} title="Editar o ajustar el saldo" onClick={() => setEditing(a)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {adding && (
         <div className="mt-3 grid gap-3 border-t border-border pt-4 sm:grid-cols-4">
           <Field label="Nombre">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Banco Nación" maxLength={60} />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={pf ? "Ej. Plazo fijo Nación" : "Ej. Banco Nación"} maxLength={60} />
           </Field>
           <Field label="Tipo">
             <Select value={kind} onChange={(e) => setKind(e.target.value as AccountKind)}>
@@ -169,18 +160,60 @@ export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]
               </Select>
             </Field>
           )}
-          <Field label={kind === "tarjeta" ? "Deuda actual" : "Saldo actual"}>
+          <Field label={kind === "tarjeta" ? "Deuda actual" : pf ? "Monto" : "Saldo actual"}>
             <MoneyInput key={currency} valueCents={balance} onChange={setBalance} currency={kind === "tarjeta" ? "ARS" : currency} />
           </Field>
+          {hasRate(kind) && (
+            <Field label={pf ? "Tasa (TNA)" : "Tasa anual (TNA, opcional)"} hint={pf ? undefined : kind === "efectivo" ? undefined : "Si rinde: reservas, cuenta remunerada."}>
+              <RateInput value={rate} onChange={setRate} />
+            </Field>
+          )}
+          {pf && (
+            <>
+              <Field label="Plazo (días)">
+                <Input inputMode="numeric" className="num" value={termDays} onChange={(e) => setTermDays(e.target.value.replace(/\D/g, ""))} />
+              </Field>
+              <Field label="Constituido el">
+                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </Field>
+              <Field label="¿De qué cuenta sale?" className="sm:col-span-2" hint={from ? "Se descuenta de esa cuenta." : undefined}>
+                <Select value={from} onChange={(e) => setFrom(e.target.value)}>
+                  <option value="">Ya lo tenía hecho (no descontar)</option>
+                  {accounts
+                    .filter((a) => a.kind !== "tarjeta" && a.kind !== "plazo_fijo" && a.currency === currency)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({(a.currency === "USD" ? formatUSD : formatARS)(a.balanceCents)})
+                      </option>
+                    ))}
+                </Select>
+              </Field>
+              <div className="sm:col-span-4">
+                <FixedTermPreview principalCents={balance} rateText={rate} termDays={Number(termDays)} startDate={startDate} currency={currency} />
+              </div>
+            </>
+          )}
           <div className="flex items-center gap-2 sm:col-span-4">
             <Button
               disabled={busy || !name.trim()}
               onClick={async () => {
-                const ok = await run("/api/accounts", "POST", { name: name.trim(), kind, currency: kind === "tarjeta" ? "ARS" : currency, balanceCents: kind === "tarjeta" ? -Math.abs(balance) : balance });
+                const bps = rate.trim() ? parseRatePct(rate) : null;
+                if (rate.trim() && bps === null) return setError("La tasa tiene que ser un número, ej. 32,5.");
+                if (pf && (bps === null || !Number(termDays) || balance <= 0)) return setError("Para el plazo fijo poné monto, tasa y días.");
+                const ok = await run("/api/accounts", "POST", {
+                  name: name.trim(),
+                  kind,
+                  currency: kind === "tarjeta" ? "ARS" : currency,
+                  balanceCents: kind === "tarjeta" ? -Math.abs(balance) : balance,
+                  annualRateBps: hasRate(kind) ? bps : null,
+                  ...(pf ? { termDays: Number(termDays), startDate, fromAccountId: from || null, date: startDate } : {}),
+                });
                 if (ok) {
                   setAdding(false);
                   setName("");
                   setBalance(0);
+                  setRate("");
+                  setFrom("");
                 }
               }}
             >
@@ -195,12 +228,14 @@ export function AccountsManager({ accounts, canSave }: { accounts: AccountView[]
 
       {accounts.length > 0 && (
         <p className="mt-3 text-[11px] text-ink-3">
-          El saldo se mueve con los gastos, ingresos y transferencias que cargues en cada cuenta. Si no coincide con el banco, tocá el lápiz y poné el real.
+          El saldo se mueve con los gastos, ingresos y transferencias que cargues en cada cuenta. Si no coincide con el banco, tocá el lápiz y poné el real. Lo disponible en pesos es el saldo del flujo de caja; los plazos fijos suman recién cuando vencen.
         </p>
       )}
       {!canSave && <p className="mt-2 text-xs text-ink-3">Conectá la base de datos para guardar.</p>}
       {error && <p className="mt-2 text-xs text-bad">{error}</p>}
       {transferring && <TransferDialog accounts={accounts} onClose={() => setTransferring(false)} />}
+      {editing && <AccountEditDialog account={editing} onClose={() => setEditing(null)} />}
+      {collecting && <CollectDialog account={collecting} accounts={accounts} onClose={() => setCollecting(null)} />}
     </Card>
   );
 }

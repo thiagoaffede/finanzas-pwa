@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { shrinkImage } from "./document-upload";
 import { TransferDialog } from "./transfer-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -163,6 +164,7 @@ export function MovementsView({
                         {r.installments > 1 ? ` ${r.installments}x` : ""}
                         {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
                         {r.local && " · pendiente de sincronizar"}
+                        {"documentId" in r && r.documentId && <Paperclip className="ml-1 inline h-3 w-3 align-[-1px]" aria-label="Con ticket" />}
                       </p>
                     </div>
                     <span className={`num shrink-0 font-medium ${r.isIncome ? "text-good" : ""}`}>
@@ -277,6 +279,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
             </Field>
           )}
         </div>
+        {!tx.isIncome && <TicketField txId={tx.id} documentId={tx.documentId ?? null} />}
         {accounts.length > 0 && (
           <Field label={tx.isIncome ? "Entró en" : "Salió de"}>
             <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -300,5 +303,69 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/** Foto o PDF del ticket: se sube al toque (no hace falta "Guardar cambios"). */
+function TicketField({ txId, documentId }: { txId: string; documentId: string | null }) {
+  const router = useRouter();
+  const [docId, setDocId] = useState(documentId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(original: File) {
+    setBusy(true);
+    setError(null);
+    const form = new FormData();
+    form.append("file", await shrinkImage(original));
+    const res = await fetch(`/api/transactions/${txId}/ticket`, { method: "POST", body: form }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    setBusy(false);
+    if (!res?.ok) return setError(data?.error ?? "No se pudo subir. Probá de nuevo con conexión.");
+    setDocId(data.documentId);
+    router.refresh();
+  }
+
+  async function remove() {
+    if (!window.confirm("¿Sacar la foto del ticket?")) return;
+    setBusy(true);
+    const r = await send(`/api/transactions/${txId}/ticket`, "DELETE");
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setDocId(null);
+    router.refresh();
+  }
+
+  return (
+    <Field label="Ticket" hint={error ?? undefined}>
+      <div className="flex flex-wrap items-center gap-2">
+        {docId && (
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/documents/${docId}`} target="_blank" rel="noreferrer">
+              <Paperclip className="h-3.5 w-3.5" /> Ver ticket
+            </a>
+          </Button>
+        )}
+        <label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-ink-2 hover:bg-glass/60 ${busy ? "pointer-events-none opacity-50" : ""}`}>
+          {busy ? "Subiendo…" : docId ? "Cambiar foto" : "Agregar foto o PDF"}
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) upload(f);
+            }}
+          />
+        </label>
+        {docId && (
+          <Button variant="ghost" size="sm" disabled={busy} onClick={remove} className="text-bad">
+            Sacar
+          </Button>
+        )}
+      </div>
+    </Field>
   );
 }

@@ -76,6 +76,8 @@ export interface TxView {
   /** Pago de una boleta (no es gasto variable). */
   billId?: string | null;
   salaryPeriod?: string | null;
+  /** Foto o PDF del ticket. */
+  documentId?: string | null;
 }
 
 /** Fila de la base → movimiento para mostrar. */
@@ -95,6 +97,7 @@ export function toTxView(t: Awaited<ReturnType<typeof repo.listTransactions>>[nu
     accountId: t.accountId,
     billId: t.billId,
     salaryPeriod: t.salaryPeriod,
+    documentId: t.documentId,
   };
 }
 

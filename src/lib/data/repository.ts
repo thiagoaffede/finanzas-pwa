@@ -634,13 +634,47 @@ export async function updateTransaction(db: Db, id: string, patch: TransactionPa
 
 /** Borra un movimiento (y sus cuotas). Si era el pago de una boleta, la boleta vuelve a pendiente. */
 export async function deleteTransaction(db: Db, id: string) {
-  const [current] = await db.select({ billId: s.transactions.billId }).from(s.transactions).where(eq(s.transactions.id, id));
+  const [current] = await db.select({ billId: s.transactions.billId, documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
   if (!current) return null;
   const [deleted] = await atomic(db, (q) => [
     q.delete(s.transactions).where(eq(s.transactions.id, id)).returning(),
     ...(current.billId ? [q.update(s.bills).set({ status: "pending", paidAt: null, updatedAt: new Date() }).where(eq(s.bills.id, current.billId))] : []),
+    ...(current.documentId ? [q.delete(s.documents).where(eq(s.documents.id, current.documentId))] : []),
   ]);
   return (deleted as (typeof s.transactions.$inferSelect)[])[0] ?? null;
+}
+
+/** Guarda (o reemplaza) la foto del ticket de un movimiento. */
+export async function setTransactionTicket(db: Db, id: string, file: { mimeType: string; fileName: string | null; data: Uint8Array }) {
+  const [current] = await db.select({ documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current) return null;
+  const documentId = crypto.randomUUID();
+  await atomic(db, (q) => [
+    q.insert(s.documents).values({
+      id: documentId,
+      kind: "ticket",
+      mimeType: file.mimeType,
+      fileName: file.fileName,
+      sizeBytes: file.data.byteLength,
+      contentBase64: Buffer.from(file.data).toString("base64"),
+      method: "manual",
+      status: "confirmed",
+    }),
+    q.update(s.transactions).set({ documentId, updatedAt: new Date() }).where(eq(s.transactions.id, id)),
+    ...(current.documentId ? [q.delete(s.documents).where(eq(s.documents.id, current.documentId))] : []),
+  ]);
+  return documentId;
+}
+
+/** Saca la foto del ticket de un movimiento (y la borra). */
+export async function removeTransactionTicket(db: Db, id: string) {
+  const [current] = await db.select({ documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current?.documentId) return false;
+  await atomic(db, (q) => [
+    q.update(s.transactions).set({ documentId: null, updatedAt: new Date() }).where(eq(s.transactions.id, id)),
+    q.delete(s.documents).where(eq(s.documents.id, current.documentId!)),
+  ]);
+  return true;
 }
 
 /** Sueldos cobrados (los ingresos marcados como sueldo), del más nuevo al más viejo. */
@@ -781,7 +815,7 @@ export async function quoteHistory(db: Db, house: string, since: Date) {
 // ─── Documentos originales ──────────────────────────────────────────────────
 export async function createDocument(
   db: Db,
-  d: { kind: "bill" | "payslip"; mimeType: string; fileName: string | null; data: Uint8Array },
+  d: { kind: "bill" | "payslip" | "ticket"; mimeType: string; fileName: string | null; data: Uint8Array },
 ) {
   const [row] = await db
     .insert(s.documents)
@@ -817,7 +851,8 @@ export async function getDocumentFile(db: Db, id: string) {
 export async function deleteUnconfirmedDocument(db: Db, id: string) {
   const [bill] = await db.select({ id: s.bills.id }).from(s.bills).where(eq(s.bills.sourceDocumentId, id)).limit(1);
   const [slip] = await db.select({ id: s.payslips.id }).from(s.payslips).where(eq(s.payslips.sourceDocumentId, id)).limit(1);
-  if (bill || slip) return false;
+  const [tx] = await db.select({ id: s.transactions.id }).from(s.transactions).where(eq(s.transactions.documentId, id)).limit(1);
+  if (bill || slip || tx) return false;
   await db.delete(s.documents).where(eq(s.documents.id, id));
   return true;
 }

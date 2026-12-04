@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLargeTitle } from "@/lib/ui/large-title";
 import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
 
 function isActive(pathname: string, href: string) {
@@ -80,6 +81,7 @@ export function Sidebar() {
 export function AppHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const item = currentItem(pathname);
+  const large = useLargeTitle();
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:static lg:pt-0">
       <div className="mx-3 mt-2 flex h-14 items-center gap-3 rounded-[22px] px-3 max-lg:glass-bar lg:mx-0 lg:mt-0 lg:h-16 lg:px-10">
@@ -88,7 +90,15 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
         </Link>
         <p className="min-w-0 truncate text-[15px] tracking-tight text-ink-2">
           <span className="hidden lg:inline">Mis Finanzas </span>
-          <span className="font-semibold text-ink lg:hidden">{item?.short === "Inicio" ? "Tu día" : (item?.short ?? "Mis Finanzas")}</span>
+          {/* En el celu, el título chiquito aparece recién cuando el grande se va debajo de la barra. */}
+          <span
+            className={cn(
+              "inline-block font-semibold text-ink transition-[opacity,transform] duration-300 ease-sheet lg:hidden",
+              large.title && !large.hidden && "translate-y-1.5 opacity-0",
+            )}
+          >
+            {large.title ?? (item?.short === "Inicio" ? "Tu día" : (item?.short ?? "Mis Finanzas"))}
+          </span>
           <span className="hidden font-semibold text-ink lg:inline">{item?.label ?? ""}</span>
         </p>
         <div className="ml-auto flex min-w-0 items-center gap-2">

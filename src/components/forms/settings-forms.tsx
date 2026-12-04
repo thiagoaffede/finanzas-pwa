@@ -15,6 +15,7 @@ import type { ScaleEntry } from "@/lib/finance/commerce-union";
 import type { IndexData } from "@/lib/finance/rent-adjustment";
 import type { IndicesSyncResult } from "@/lib/market/official-indices";
 import type { ScalesSyncResult } from "@/lib/market/faecys-sync";
+import { toast } from "@/lib/ui/toast";
 
 function useSave() {
   const router = useRouter();
@@ -30,6 +31,7 @@ function useSave() {
       return null;
     }
     setMsg({ ok: true, text: okText });
+    toast(okText.replace(/\.$/, ""));
     router.refresh();
     return r.data;
   }
@@ -93,16 +95,18 @@ export function SettingsForm({ initial, canSave, usesAccounts = false }: { initi
           <MoneyInput valueCents={v.bufferCents} onChange={(c) => set("bufferCents", c)} />
         </Field>
         <Field label="Sueldo neto" hint={manualIncome ? "Tiene prioridad sobre recibos y estimaciones." : "Se toma del último recibo o de la estimación por convenio."}>
-          <label className="mb-2 flex items-center gap-2 text-sm">
+          <label className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+            Cargarlo a mano
             <input
               type="checkbox"
+              role="switch"
+              className="switch"
               checked={manualIncome}
               onChange={(e) => {
                 setManualIncome(e.target.checked);
                 set("netIncomeCents", e.target.checked ? (v.netIncomeCents ?? 0) : null);
               }}
             />
-            Cargarlo a mano
           </label>
           {manualIncome && <MoneyInput valueCents={v.netIncomeCents ?? 0} onChange={(c) => set("netIncomeCents", c)} />}
         </Field>

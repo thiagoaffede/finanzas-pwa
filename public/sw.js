@@ -4,7 +4,7 @@
  * - GET /api/*: network-first con respaldo en caché (tablero y cotizaciones offline).
  * La cola de gastos offline vive en el cliente (localStorage) y se sincroniza al volver la red.
  */
-const VERSION = "v4";
+const VERSION = "v5";
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const PRECACHE = ["/", "/movimientos", "/sueldo-alquiler", "/planificacion", "/calculadoras", "/configuracion", "/presupuesto", "/mas", "/reporte", "/backup", "/manifest.webmanifest"];
@@ -67,6 +67,10 @@ self.addEventListener("push", (event) => {
     data = event.data ? event.data.json() : {};
   } catch {
     data = { title: "Mis Finanzas", body: event.data ? event.data.text() : "" };
+  }
+  // Número rojo en el ícono de la app (donde el sistema lo permite).
+  if (typeof data.badge === "number" && self.navigator.setAppBadge) {
+    (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {});
   }
   event.waitUntil(
     self.registration.showNotification(data.title || "Mis Finanzas", {

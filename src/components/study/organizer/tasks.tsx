@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, Star, Trash2 } from "lucide-react";
+import { Check, Pencil, Star, Trash2, Undo2 } from "lucide-react";
+import { SwipeRow } from "@/components/ui/swipe-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -61,51 +62,65 @@ export function TaskRow({ task, courses, today, canSave, compact = false }: { ta
   ].filter(Boolean);
 
   return (
-    <li className={cn("flex items-start gap-2", compact ? "py-1.5" : "py-2.5")}>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={t.done}
-        aria-label={t.done ? "Marcar como pendiente" : "Marcar como hecha"}
-        disabled={!canSave}
-        onClick={() => patch({ done: !t.done })}
-        className={cn(
-          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-          t.done ? "border-good bg-good text-white" : "border-border bg-surface hover:border-accent",
-        )}
+    <li>
+      <SwipeRow
+        id={`task-${t.id}`}
+        actions={
+          canSave
+            ? [
+                { label: t.done ? "Pendiente" : "Hecha", icon: t.done ? Undo2 : Check, tone: t.done ? "neutral" : "good", onAction: () => patch({ done: !t.done }) },
+                { label: "Editar", icon: Pencil, tone: "accent", onAction: () => setEditing(true) },
+              ]
+            : []
+        }
       >
-        {t.done && <Check className="h-3.5 w-3.5" />}
-      </button>
-      <div className="min-w-0 flex-1">
-        <p className={cn(compact ? "text-xs" : "text-sm", "break-words", t.done && "text-ink-3 line-through decoration-ink-3/40")}>{t.title}</p>
-        {(meta.length > 0 || due) && (
-          <p className="text-[11px] text-ink-3">
-            {meta.join(" · ")}
-            {due && (
-              <span className={cn(late ? "font-medium text-bad" : due <= addDays(today, 2) ? "text-warn" : "")}>
-                {meta.length > 0 && " · "}
-                {late ? `venció ${shortDate(due)}` : `límite ${shortDate(due)}`}
-              </span>
+        <div className={cn("flex items-start gap-2", compact ? "py-1.5" : "py-2.5")}>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={t.done}
+            aria-label={t.done ? "Marcar como pendiente" : "Marcar como hecha"}
+            disabled={!canSave}
+            onClick={() => patch({ done: !t.done })}
+            className={cn(
+              "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+              t.done ? "border-good bg-good text-white" : "border-border bg-surface hover:border-accent",
             )}
-          </p>
-        )}
-        {error && <p className="text-[11px] text-bad">{error}</p>}
-      </div>
-      <button
-        type="button"
-        aria-label={t.important ? "Quitar importante" : "Marcar importante"}
-        aria-pressed={t.important}
-        disabled={!canSave}
-        onClick={() => patch({ important: !t.important })}
-        className="rounded p-1 hover:bg-surface-muted"
-      >
-        <Star className={cn("h-3.5 w-3.5", t.important ? "fill-warn text-warn" : "text-ink-3")} />
-      </button>
-      {canSave && (
-        <button type="button" aria-label="Editar tarea" onClick={() => setEditing(true)} className="rounded p-1 text-ink-3 hover:bg-surface-muted">
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
-      )}
+          >
+            {t.done && <Check className="h-3.5 w-3.5" />}
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className={cn(compact ? "text-xs" : "text-sm", "break-words", t.done && "text-ink-3 line-through decoration-ink-3/40")}>{t.title}</p>
+            {(meta.length > 0 || due) && (
+              <p className="text-[11px] text-ink-3">
+                {meta.join(" · ")}
+                {due && (
+                  <span className={cn(late ? "font-medium text-bad" : due <= addDays(today, 2) ? "text-warn" : "")}>
+                    {meta.length > 0 && " · "}
+                    {late ? `venció ${shortDate(due)}` : `límite ${shortDate(due)}`}
+                  </span>
+                )}
+              </p>
+            )}
+            {error && <p className="text-[11px] text-bad">{error}</p>}
+          </div>
+          <button
+            type="button"
+            aria-label={t.important ? "Quitar importante" : "Marcar importante"}
+            aria-pressed={t.important}
+            disabled={!canSave}
+            onClick={() => patch({ important: !t.important })}
+            className="rounded p-1 hover:bg-surface-muted"
+          >
+            <Star className={cn("h-3.5 w-3.5", t.important ? "fill-warn text-warn" : "text-ink-3")} />
+          </button>
+          {canSave && (
+            <button type="button" aria-label="Editar tarea" onClick={() => setEditing(true)} className="rounded p-1 text-ink-3 hover:bg-surface-muted">
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </SwipeRow>
       {editing && <TaskDialog task={t} courses={courses} today={today} onClose={() => setEditing(false)} />}
     </li>
   );
@@ -213,9 +228,9 @@ export function TaskDialog({
         <Field label="Fecha límite (opcional)">
           <Input type="date" value={dueDate} onChange={(e) => setDue(e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
           Importante
+          <input type="checkbox" role="switch" className="switch" checked={important} onChange={(e) => setImportant(e.target.checked)} />
         </label>
         {error && <p className="text-xs text-bad">{error}</p>}
         <div className="flex items-center gap-2">

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
@@ -467,6 +467,35 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(s.transactions.date), desc(s.transactions.createdAt))
     .limit(opts.limit ?? 1000);
+}
+
+export interface MovementFilters {
+  /** Texto libre: descripción, categoría, ítem o notas. */
+  q?: string;
+  month?: YearMonth;
+  accountId?: string;
+  category?: string;
+  type?: "gasto" | "ingreso";
+}
+
+/** Busca movimientos en todos los meses (o en uno), del más nuevo al más viejo. */
+export async function searchTransactions(db: Db, f: MovementFilters, limit = 300) {
+  const conds = [];
+  if (f.month) conds.push(gte(s.transactions.date, `${f.month}-01`), lte(s.transactions.date, lastDayOfMonth(f.month)));
+  if (f.accountId) conds.push(eq(s.transactions.accountId, f.accountId));
+  if (f.category) conds.push(eq(s.transactions.category, f.category));
+  if (f.type) conds.push(eq(s.transactions.isIncome, f.type === "ingreso"));
+  const q = f.q?.trim();
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    conds.push(or(ilike(s.transactions.description, like), ilike(s.transactions.category, like), ilike(s.transactions.item, like), ilike(s.transactions.notes, like))!);
+  }
+  return db
+    .select()
+    .from(s.transactions)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(desc(s.transactions.date), desc(s.transactions.createdAt))
+    .limit(limit);
 }
 
 /**

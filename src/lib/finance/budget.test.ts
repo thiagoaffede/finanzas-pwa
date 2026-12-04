@@ -62,3 +62,20 @@ describe("presupuesto con compras en cuotas", () => {
     expect(by).toEqual({ Ropa: 40_000_00, Hogar: 45_000_00, Salidas: 25_000_00 });
   });
 });
+
+describe("ajustar topes al ingreso", () => {
+  it("lleva los topes al total respetando la proporción", async () => {
+    const { scaleBudgets } = await import("./budget");
+    const out = scaleBudgets({ Comida: 600_000_00, Salidas: 300_000_00, Ropa: 103_000_00, Nada: 0 }, 500_000_00);
+    expect(Object.values(out).reduce((s, v) => s + v, 0)).toBe(500_000_00);
+    expect(out.Comida).toBe(299_000_00);
+    expect(out.Salidas).toBe(150_000_00);
+    expect(out.Ropa).toBe(51_000_00);
+    expect(out.Nada).toBeUndefined();
+  });
+
+  it("sin ingreso deja los topes como estaban", async () => {
+    const { scaleBudgets } = await import("./budget");
+    expect(scaleBudgets({ Comida: 100_000_00 }, 0)).toEqual({ Comida: 100_000_00 });
+  });
+});

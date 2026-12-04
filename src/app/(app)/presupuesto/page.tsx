@@ -8,7 +8,7 @@ import { RecurringList, ReminderSettings, type RecurringItem } from "@/component
 import { CardInstallments } from "@/components/forms/card-installments";
 import { PushToggle } from "@/components/forms/push-toggle";
 import { loadFinanceContext, type FinanceContext } from "@/lib/data/context";
-import { budgetSummary, currentRent } from "@/lib/dashboard";
+import { budgetSummary, currentRent, incomeBudget } from "@/lib/dashboard";
 import { addDays, addMonths, classifyDue, DUE_BUCKET_LABEL, daysInMonth, diffDays, formatARS, todayAR, toISODate } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
 
@@ -70,6 +70,7 @@ function upcoming(ctx: FinanceContext) {
 export default async function PresupuestoPage() {
   const ctx = await loadFinanceContext(todayAR());
   const budget = budgetSummary(ctx);
+  const income = incomeBudget(ctx);
   const canSave = !ctx.demo;
   const next = upcoming(ctx);
   const nextTotal = next.reduce((s, i) => s + i.amountCents, 0);
@@ -87,7 +88,7 @@ export default async function PresupuestoPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <BudgetManager rows={budget.rows} unbudgeted={budget.unbudgeted} limits={ctx.settings.budgets} canSave={canSave} daysLeft={daysLeft} />
+          <BudgetManager rows={budget.rows} unbudgeted={budget.unbudgeted} limits={ctx.settings.budgets} canSave={canSave} daysLeft={daysLeft} income={income} />
           <Card>
             <CardHeader>
               <div>

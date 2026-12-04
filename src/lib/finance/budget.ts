@@ -90,6 +90,22 @@ export function computeBudgets(
 }
 
 /**
+ * Lleva los topes a un total, respetando la proporción entre categorías (redondeado a $1.000).
+ * La diferencia del redondeo va a la categoría más grande para que el total cierre justo.
+ */
+export function scaleBudgets(limits: Record<string, Cents>, targetCents: Cents): Record<string, Cents> {
+  const entries = Object.entries(limits).filter(([, v]) => v > 0);
+  const total = entries.reduce((s, [, v]) => s + v, 0);
+  if (!total || targetCents <= 0) return Object.fromEntries(entries);
+  const target = Math.round(targetCents / 100_000) * 100_000;
+  const out = Object.fromEntries(entries.map(([k, v]) => [k, Math.max(100_000, Math.round((v * target) / total / 100_000) * 100_000)]));
+  const diff = target - Object.values(out).reduce((s, v) => s + v, 0);
+  const biggest = entries.sort((a, b) => b[1] - a[1])[0][0];
+  out[biggest] = Math.max(100_000, out[biggest] + diff);
+  return out;
+}
+
+/**
  * Qué avisos de presupuesto mandar: categorías que cruzaron el 80 % o el 100 % y todavía
  * no se avisaron este mes. `sent` guarda "YYYY-MM:Categoría" → nivel ya avisado.
  */

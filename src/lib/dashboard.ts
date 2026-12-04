@@ -205,7 +205,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
 }
 
 /** "Mi plan": reparto del sueldo, presupuesto sugerido, indicadores y tips con los números reales. */
-export function moneyPlan(ctx: FinanceContext) {
+export function moneyPlan(ctx: FinanceContext, netIncomeCents = ctx.netIncomeCents) {
   const spentByCategory: Record<string, number> = {};
   for (const t of ctx.transactions) {
     if (t.isIncome || t.billId || isMultiCuota(t)) continue;
@@ -218,7 +218,7 @@ export function moneyPlan(ctx: FinanceContext) {
   const [, , dd] = ctx.today.split("-").map(Number);
   return {
     plan: buildMoneyPlan({
-      netIncomeCents: ctx.netIncomeCents,
+      netIncomeCents,
       split: ctx.settings.planSplit ?? undefined,
       rentCents: currentRent(ctx),
       servicesCents: latestBillsTotal(ctx),
@@ -263,6 +263,31 @@ export function paydayAlert(ctx: FinanceContext): { title: string; body: string;
 /** Presupuesto del mes por categoría con lo gastado hasta hoy. */
 export function budgetSummary(ctx: FinanceContext) {
   return computeBudgets(ctx.settings.budgets, budgetExpenses(ctx.transactions, ctx.monthCuotas), ctx.today);
+}
+
+/**
+ * Lo que entra este mes de verdad: los ingresos en pesos que registraste en el mes y, si el sueldo
+ * de este mes todavía no llegó, lo que vas a cobrar (el proporcional si entraste a mitad de mes).
+ */
+export function monthIncome(ctx: FinanceContext): { receivedCents: number; pendingSalary: { date: string; amountCents: number; late: boolean } | null; totalCents: number } {
+  const usd = new Set(ctx.accounts.filter((a) => (a.currency ?? "ARS") === "USD").map((a) => a.id));
+  const receivedCents = ctx.movements
+    .filter((t) => t.isIncome && monthOf(t.date) === ctx.month && !(t.accountId && usd.has(t.accountId)))
+    .reduce((s, t) => s + t.amountCents, 0);
+  const pay = salaryPayment(ctx.month, payrollInput(ctx));
+  const pendingSalary = pay.amountCents > 0 && !salaryReceived(ctx, pay.accrualMonth) ? { date: pay.date, amountCents: pay.amountCents, late: pay.date < ctx.today } : null;
+  return { receivedCents, pendingSalary, totalCents: receivedCents + (pendingSalary?.amountCents ?? 0) };
+}
+
+/**
+ * Cuánto te alcanza para los topes por categoría con lo que entra este mes: el mismo reparto de "Mi plan"
+ * (alquiler, servicios y cuotas aparte, y el % de ahorro) pero con el ingreso real del mes, no el sueldo completo.
+ */
+export function incomeBudget(ctx: FinanceContext) {
+  const income = monthIncome(ctx);
+  const { plan } = moneyPlan(ctx, income.totalCents);
+  const availableCents = Object.values(plan.suggestedBudgets).reduce((s, v) => s + v, 0);
+  return { ...income, availableCents, savingsPct: plan.split.savings, fixedCents: plan.fixedCents };
 }
 
 export function billAnomalies(ctx: FinanceContext) {

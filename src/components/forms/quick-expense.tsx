@@ -6,6 +6,7 @@ import { Check, CloudOff, Plus } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { guessCategory, type CategoryHints } from "@/lib/finance/category-guess";
 import { MoneyInput } from "./money-input";
 import { enqueue, flushQueue, readQueue, type QueuedTransaction } from "@/lib/offline-queue";
 import { send } from "@/lib/client-api";
@@ -47,7 +48,9 @@ export function QuickExpense({
   salary = null,
   nextPayday,
   budgets = [],
+  categoryHints = {},
 }: {
+  categoryHints?: CategoryHints;
   budgets?: BudgetHint[];
   onQueued?: (tx: QueuedTransaction) => void;
   onSynced?: () => void;
@@ -62,6 +65,9 @@ export function QuickExpense({
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("Comida");
+  /** Si elegiste la categoría a mano, no se la cambia la sugerencia automática. */
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [guessed, setGuessed] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>("debito");
   const [installments, setInstallments] = useState(1);
   const [owedBy, setOwedBy] = useState("");
@@ -136,6 +142,8 @@ export function QuickExpense({
     setTimeout(() => setSaved(null), 2200);
     setAmount(0);
     setDescription("");
+    setCategoryTouched(false);
+    setGuessed(false);
     setOwedBy("");
     setOwed(0);
     setIsSalary(false);
@@ -258,14 +266,28 @@ export function QuickExpense({
           <Input
             key={`d${formKey}`}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              if (categoryTouched) return;
+              const g = guessCategory(categoryHints, e.target.value);
+              if (g && CATEGORIES.includes(g)) {
+                setCategory(g);
+                setGuessed(true);
+              } else setGuessed(false);
+            }}
             placeholder={income ? "Ej. Sueldo, venta, reintegro" : "Ej. Supermercado, gimnasio"}
           />
         </Field>
         {!income && (
           <>
-            <Field label="Categoría">
-              <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <Field label="Categoría" hint={guessed && !categoryTouched ? "Sugerida por lo que cargaste antes" : undefined}>
+              <Select
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setCategoryTouched(true);
+                }}
+              >
                 {CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}

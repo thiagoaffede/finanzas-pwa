@@ -9,7 +9,9 @@ import { BillsList, NewBillForm } from "@/components/forms/bills-list";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { filterMovements, loadFinanceContext, toTxView } from "@/lib/data/context";
-import { searchTransactions, type MovementFilters } from "@/lib/data/repository";
+import { categoryHistory, searchTransactions, type MovementFilters } from "@/lib/data/repository";
+import { buildCategoryHints } from "@/lib/finance/category-guess";
+import { addMonthsToDate } from "@/lib/finance/dates";
 import { getDb } from "@/lib/db";
 import { billAnomalies, budgetSummary, nextIncome, pendingSalary } from "@/lib/dashboard";
 import { todayAR } from "@/lib/finance";
@@ -35,6 +37,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
   const filters = readFilters(await searchParams);
   // Con filtros se busca en todos los meses; sin filtros, el mes actual con sus transferencias.
   const movements = !filters ? ctx.movements : ctx.demo ? filterMovements(ctx.movements, filters) : (await searchTransactions(getDb(), filters)).map(toTxView);
+  const categoryHints = buildCategoryHints(ctx.demo ? ctx.movements : await categoryHistory(getDb(), addMonthsToDate(ctx.today, -12)));
   const transfers = !filters ? ctx.transfers : filters.accountId && !filters.q && !filters.category && !filters.type && (!filters.month || filters.month === ctx.month)
     ? ctx.transfers.filter((t) => t.fromAccountId === filters.accountId || t.toAccountId === filters.accountId)
     : [];
@@ -64,6 +67,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
         transactions={movements}
         transfers={transfers}
         filters={filters}
+        categoryHints={categoryHints}
         month={ctx.month}
         budgets={budgetSummary(ctx).rows.map(({ category, limitCents, spentCents }) => ({ category, limitCents, spentCents }))}
         canSave={!ctx.demo}

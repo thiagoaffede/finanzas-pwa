@@ -50,6 +50,8 @@ export interface SafeToSpendResult {
   /** Ritmo ideal: cuánto se "debería" haber gastado a esta altura del mes. */
   expectedSpentByTodayCents: Cents;
   status: SafeToSpendStatus;
+  /** Vencimientos del mes que viene que caen antes del cobro: no se restan, se avisan. */
+  upcoming?: Obligation[];
 }
 
 export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
@@ -104,7 +106,7 @@ export interface SafeFromBalanceInput {
   balanceCents: Cents;
   /** Día del próximo cobro: hasta ahí tiene que alcanzar la plata (ese día todavía cuenta). */
   untilDate: ISODate;
-  /** Vencimientos impagos; cuentan los que vencen hasta el próximo cobro. */
+  /** Vencimientos impagos; se restan los de este mes (y atrasados) que vencen hasta el próximo cobro. */
   obligations: Obligation[];
   goalContributionsCents: Cents;
   bufferCents?: Cents;
@@ -116,7 +118,11 @@ export interface SafeFromBalanceInput {
  */
 export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpendResult {
   const month = monthOf(input.today);
-  const pending = input.obligations.filter((o) => !o.paid && o.dueDate <= input.untilDate);
+  // Solo lo que vence este mes (o ya venció): lo del mes que viene se paga con el próximo sueldo.
+  const monthEnd = lastDayOfMonth(month);
+  const cutoff = input.untilDate < monthEnd ? input.untilDate : monthEnd;
+  const pending = input.obligations.filter((o) => !o.paid && o.dueDate <= cutoff);
+  const upcoming = input.obligations.filter((o) => !o.paid && o.dueDate > cutoff && o.dueDate <= input.untilDate);
   const pendingObligationsCents = pending.reduce((s, o) => s + o.amountCents, 0);
   const bufferCents = input.bufferCents ?? 0;
   const availableMonthCents = input.balanceCents - pendingObligationsCents - input.goalContributionsCents - bufferCents;
@@ -138,5 +144,6 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
     perWeekCents,
     expectedSpentByTodayCents: 0,
     status: remainingCents < 0 ? "over" : remainingCents < input.balanceCents * 0.1 ? "tight" : "ok",
+    upcoming,
   };
 }

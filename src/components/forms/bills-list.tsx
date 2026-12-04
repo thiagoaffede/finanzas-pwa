@@ -37,6 +37,14 @@ export function BillsList({
   const [editing, setEditing] = useState<BillView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Agrupados por mes de vencimiento. Lo atrasado de meses anteriores va con el mes actual (hay que pagarlo ya).
+  const thisMonth = today.slice(0, 7);
+  const monthKey = (b: BillView) => (b.dueDate.slice(0, 7) < thisMonth ? thisMonth : b.dueDate.slice(0, 7));
+  const months = [...new Set([thisMonth, ...bills.map(monthKey)])].sort();
+  const [month, setMonth] = useState(thisMonth);
+  const shown = bills.filter((b) => monthKey(b) === month).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const total = shown.reduce((s, b) => s + b.amountCents, 0);
+  const unpaid = shown.filter((b) => !b.paid).reduce((s, b) => s + b.amountCents, 0);
 
   async function unpay(b: BillView) {
     setBusy(b.id);
@@ -50,8 +58,41 @@ export function BillsList({
 
   return (
     <>
+      {months.length > 1 && (
+        <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Mes">
+          {months.map((m) => {
+            const n = bills.filter((b) => monthKey(b) === m && !b.paid).length;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={month === m}
+                onClick={() => setMonth(m)}
+                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium ${month === m ? "bg-surface text-ink shadow-sm" : "text-ink-3"}`}
+              >
+                {m === thisMonth ? "Este mes" : monthLabel(m).replace(/^./, (c) => c.toUpperCase())}
+                {n > 0 && <span className="num ml-1 text-ink-3">({n})</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {shown.length === 0 ? (
+        <p className="py-2 text-sm text-ink-3">No hay vencimientos este mes.</p>
+      ) : (
+        <p className="mb-1 text-xs text-ink-3">
+          Vencen en {monthLabel(month)}: <span className="num font-medium text-ink">{formatARS(total)}</span>
+          {unpaid > 0 && unpaid < total && (
+            <>
+              {" "}
+              · falta pagar <span className="num font-medium text-ink">{formatARS(unpaid)}</span>
+            </>
+          )}
+        </p>
+      )}
       <ul className="divide-y divide-border">
-        {bills.map((b) => {
+        {shown.map((b) => {
           const bucket = classifyDue(b.dueDate, today, b.paid);
           return (
             <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm">

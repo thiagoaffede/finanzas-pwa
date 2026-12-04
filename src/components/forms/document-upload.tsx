@@ -37,7 +37,7 @@ export function DocumentUpload({ kind, canSave = true }: { kind: "bill" | "paysl
       }
       // Siempre se pasa a revisar: con datos si se pudo leer, vacío si hay que completarlo a mano.
       const warnings = [...(data.message ? [data.message] : []), ...(data.warnings ?? [])];
-      setState({ step: "confirm", draft: data.ok ? data.draft : {}, raw: data.raw ?? undefined, warnings, documentId: data.documentId ?? null });
+      setState({ step: "confirm", draft: data.draft ?? {}, raw: data.raw ?? undefined, warnings, documentId: data.documentId ?? null });
     } catch {
       setMessage("No se pudo enviar el archivo. Probá de nuevo con conexión.");
       setState({ step: "idle" });

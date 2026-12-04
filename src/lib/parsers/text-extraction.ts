@@ -1,6 +1,7 @@
 import type { BillExtraction, PayslipExtraction } from "@/lib/schemas";
 import { PROVIDER_NAME } from "@/lib/labels";
 import { detectProvider } from "./bill-parser";
+import { normalizeDate } from "./normalize";
 
 /**
  * Lectura SIN IA de boletas y recibos a partir del texto de un PDF digital
@@ -11,7 +12,9 @@ import { detectProvider } from "./bill-parser";
  * No sirve para fotos ni PDFs escaneados (no tienen texto).
  */
 
-const AMOUNT = String.raw`\$?\s*(-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|-?\d+(?:,\d{1,2}))`;
+/** "1.234,56", "1234,56" o, en boletas que usan punto decimal, "35180.01". */
+const AMOUNT_VALUE = String.raw`-?\d{1,3}(?:\.\d{3})*(?:,\d{1,2})|-?\d+(?:,\d{1,2})|-?\d+\.\d{2}(?!\d)`;
+const AMOUNT = String.raw`\$?\s*(${AMOUNT_VALUE})`;
 const DATE = String.raw`(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})`;
 const MONTHS = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
 const PERIOD = String.raw`((?:${MONTHS})(?:\s+de)?\s+\d{4}|\d{1,2}[/-]\d{4}|\d{4}-\d{2})`;
@@ -31,24 +34,55 @@ function after(text: string, labels: string[], value: string, gap = 40): string 
   return null;
 }
 
+function amountValue(raw: string): number {
+  const n = raw.includes(",") ? Number(raw.replace(/\./g, "").replace(",", ".")) : Number(raw);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Un monto que no sea cero (los "$ 0,00" de impuestos no son el total). */
+function nonZero(raw: string | null): string | null {
+  return raw && amountValue(raw) > 0 ? raw : null;
+}
+
 /** Mayor monto con decimales del texto (último recurso para el total). */
 function largestAmount(text: string): string | null {
   let best: { raw: string; v: number } | null = null;
-  for (const m of text.matchAll(/\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})/g)) {
-    const v = Number(m[1].replace(/\./g, "").replace(",", "."));
-    if (!best || v > best.v) best = { raw: m[1], v };
+  for (const m of text.matchAll(/\$\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+\.\d{2}(?!\d))/g)) {
+    const v = amountValue(m[1]);
+    if (v > 0 && (!best || v > best.v)) best = { raw: m[1], v };
   }
   return best?.raw ?? null;
+}
+
+/**
+ * Pares "fecha $monto" del talón de pago ("13/12/26 $35180.01"). Muchas boletas ponen las
+ * etiquetas ("VTO.al", "IMPORTE") lejos de los valores en el texto del PDF, pero el talón
+ * siempre trae cada vencimiento pegado a su importe. Ordenados por fecha.
+ */
+function dueAmountPairs(text: string): { date: string; iso: string; amount: string }[] {
+  const re = new RegExp(String.raw`${DATE}[ \t]*\$[ \t]*(${AMOUNT_VALUE})`, "g");
+  const seen = new Map<string, { date: string; iso: string; amount: string }>();
+  for (const m of text.matchAll(re)) {
+    const iso = normalizeDate(m[1]);
+    if (!iso || amountValue(m[2]) <= 0 || seen.has(iso)) continue;
+    seen.set(iso, { date: m[1], iso, amount: m[2] });
+  }
+  return [...seen.values()].sort((a, b) => a.iso.localeCompare(b.iso));
 }
 
 export function billFromText(raw: string): { extraction: BillExtraction; found: string[] } {
   const text = cleanText(raw);
   const provider = detectProvider(text);
+  const pairs = dueAmountPairs(text);
   const monto =
-    after(text, ["total a pagar", "importe a pagar", "monto a pagar", "total a abonar", "importe total", "total factura", "saldo a pagar", "total"], AMOUNT) ??
+    nonZero(after(text, ["total a pagar", "importe a pagar", "monto a pagar", "total a abonar", "importe total", "total factura", "saldo a pagar", "total"], AMOUNT)) ??
+    pairs[0]?.amount ??
     largestAmount(text);
-  const vencimiento = after(text, [String.raw`1\s*[º°er]*\.?\s*vencimiento`, "primer vencimiento", "vencimiento", "vto\\.?", "vence(?:\\s+el)?", "fecha de pago"], DATE);
-  const segundo = after(text, [String.raw`2\s*[º°do]*\.?\s*vencimiento`, "segundo vencimiento", String.raw`2\s*[º°do]*\.?\s*vto`], DATE);
+  const vencimiento =
+    after(text, [String.raw`1\s*[º°er]*\.?\s*vencimiento`, "primer vencimiento", "vencimiento", "vto\\.?", "vence(?:\\s+el)?", "fecha de pago"], DATE) ?? pairs[0]?.date ?? null;
+  const segundo =
+    after(text, [String.raw`2\s*[º°do]*\.?\s*vencimiento`, "segundo vencimiento", String.raw`2\s*[º°do]*\.?\s*vto`], DATE) ??
+    (pairs.length > 1 && pairs[0].date === vencimiento ? pairs[1].date : null);
   const periodo = after(text, ["per[ií]odo(?: de consumo| facturado)?", "mes de consumo", "mes facturado", "facturaci[oó]n"], PERIOD, 25);
   const emision = after(text, ["fecha de emisi[oó]n", "emisi[oó]n", "emitida(?: el)?"], DATE);
   const cliente = after(text, [String.raw`n[°º]?\s*de\s*cliente`, String.raw`cliente\s*n[°º.]*`, String.raw`nro\.?\s*(?:de\s*)?cliente`, String.raw`n[°º]?\s*de\s*cuenta`, "cuenta"], String.raw`([\d][\d\-/ ]{3,20}\d)`, 10);

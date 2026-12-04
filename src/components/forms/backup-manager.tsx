@@ -94,12 +94,12 @@ export function BackupManager({ canSave, lastBackupAt }: { canSave: boolean; las
         <p className="mb-3 text-xs text-ink-3">
           {lastBackupAt ? `Último backup: ${new Date(lastBackupAt).toLocaleString("es-AR", { dateStyle: "long", timeStyle: "short", hourCycle: "h23" })}` : "Todavía no bajaste ningún backup."}
         </p>
-        <label className="mb-4 flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />
-          <span>
+        <label className="mb-4 flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+          <span className="min-w-0 flex-1">
             Incluir los PDF y fotos de boletas y recibos
             <span className="block text-[11px] text-ink-3">Pesa bastante más. Sin esto, al restaurar se mantienen los archivos que ya están guardados.</span>
           </span>
+          <input type="checkbox" role="switch" className="switch" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />
         </label>
         <Button asChild disabled={!canSave}>
           <a href={`/api/backup${withFiles ? "?archivos=1" : ""}`} aria-disabled={!canSave} className={canSave ? "" : "pointer-events-none opacity-50"} onClick={() => setTimeout(() => router.refresh(), 1500)}>

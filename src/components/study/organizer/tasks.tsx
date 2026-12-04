@@ -213,9 +213,9 @@ export function TaskDialog({
         <Field label="Fecha límite (opcional)">
           <Input type="date" value={dueDate} onChange={(e) => setDue(e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
           Importante
+          <input type="checkbox" role="switch" className="switch" checked={important} onChange={(e) => setImportant(e.target.checked)} />
         </label>
         {error && <p className="text-xs text-bad">{error}</p>}
         <div className="flex items-center gap-2">

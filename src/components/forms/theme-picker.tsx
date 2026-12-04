@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { Segmented } from "@/components/ui/segmented";
 
 type Theme = "system" | "light" | "dark";
 const OPTIONS: { v: Theme; label: string; Icon: typeof Sun }[] = [
@@ -51,23 +51,20 @@ export function ThemePicker() {
           <CardDescription>Automático sigue el modo de tu celu o compu. Se guarda en este dispositivo.</CardDescription>
         </div>
       </CardHeader>
-      <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-2">
-        {OPTIONS.map(({ v, label, Icon }) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={theme === v}
-            onClick={() => apply(v)}
-            className={cn(
-              "flex h-11 items-center justify-center gap-2 rounded-xl border text-sm",
-              theme === v ? "border-ink bg-ink text-paper" : "border-border bg-glass/60 text-ink-2 hover:bg-glass",
-            )}
-          >
-            <Icon className="h-4 w-4" /> {label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Tema"
+        value={theme}
+        onChange={apply}
+        className="[&>button]:h-9"
+        options={OPTIONS.map(({ v, label, Icon }) => ({
+          value: v,
+          label: (
+            <>
+              <Icon className="h-4 w-4" /> {label}
+            </>
+          ),
+        }))}
+      />
     </Card>
   );
 }

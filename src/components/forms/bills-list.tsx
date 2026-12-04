@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { MoneyInput } from "./money-input";
+import { Segmented } from "@/components/ui/segmented";
 import { classifyDue, DUE_BUCKET_LABEL } from "@/lib/finance/deadlines";
 import { formatARS } from "@/lib/finance/money";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -46,6 +47,16 @@ export function BillsList({
   const total = shown.reduce((s, b) => s + b.amountCents, 0);
   const unpaid = shown.filter((b) => !b.paid).reduce((s, b) => s + b.amountCents, 0);
 
+  const monthTab = (m: string) => {
+    const n = bills.filter((b) => monthKey(b) === m && !b.paid).length;
+    return (
+      <>
+        {m === thisMonth ? "Este mes" : monthLabel(m).replace(/^./, (c) => c.toUpperCase())}
+        {n > 0 && <span className="num ml-1 text-ink-3">({n})</span>}
+      </>
+    );
+  };
+
   async function unpay(b: BillView) {
     setBusy(b.id);
     const r = await send(`/api/bills/${b.id}`, "PATCH", { paid: false });
@@ -58,24 +69,30 @@ export function BillsList({
 
   return (
     <>
-      {months.length > 1 && (
+      {months.length > 1 && months.length <= 4 && (
+        <Segmented
+          label="Mes"
+          size="sm"
+          className="mb-3"
+          value={month}
+          onChange={setMonth}
+          options={months.map((m) => ({ value: m, label: monthTab(m) }))}
+        />
+      )}
+      {months.length > 4 && (
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Mes">
-          {months.map((m) => {
-            const n = bills.filter((b) => monthKey(b) === m && !b.paid).length;
-            return (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={month === m}
-                onClick={() => setMonth(m)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium ${month === m ? "bg-surface text-ink shadow-sm" : "text-ink-3"}`}
-              >
-                {m === thisMonth ? "Este mes" : monthLabel(m).replace(/^./, (c) => c.toUpperCase())}
-                {n > 0 && <span className="num ml-1 text-ink-3">({n})</span>}
-              </button>
-            );
-          })}
+          {months.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={month === m}
+              onClick={() => setMonth(m)}
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium ${month === m ? "bg-surface text-ink shadow-sm" : "text-ink-3"}`}
+            >
+              {monthTab(m)}
+            </button>
+          ))}
         </div>
       )}
       {shown.length === 0 ? (
@@ -254,9 +271,9 @@ export function BillEditor({ bill, onClose }: { bill: BillView; onClose: () => v
             ))}
           </Select>
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
           Se repite (gasto fijo)
+          <input type="checkbox" role="switch" className="switch" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
         </label>
         {recurring && (
           <Field label="¿Cada cuánto?">

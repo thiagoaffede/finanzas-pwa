@@ -264,11 +264,25 @@ export function billAnomalies(ctx: FinanceContext) {
     });
 }
 
+/**
+ * Lo que falta apartar este mes para un objetivo: el aporte mensual menos lo que ya aportaste
+ * desde tus cuentas este mes (eso ya bajó el saldo, no se descuenta dos veces).
+ */
+export function pendingGoalContribution(
+  g: { monthlyContributionCents: number; contributions?: { date: string; amountCents: number; fromAccountId: string | null }[] },
+  month: string,
+) {
+  const paid = (g.contributions ?? [])
+    .filter((c) => c.fromAccountId && c.date.startsWith(month))
+    .reduce((s, c) => s + c.amountCents, 0);
+  return Math.max(0, g.monthlyContributionCents - paid);
+}
+
 export function buildDashboard(ctx: FinanceContext) {
   const items = dueItems(ctx);
   const goalContributionsCents = ctx.goals
     .filter((g) => g.savedCents < g.targetCents)
-    .reduce((s, g) => s + g.monthlyContributionCents, 0);
+    .reduce((s, g) => s + pendingGoalContribution(g, ctx.month), 0);
   const spentSoFarCents = ctx.transactions
     .filter(isVariableSpend)
     .reduce((s, t) => s + t.amountCents - t.owedCents, 0);

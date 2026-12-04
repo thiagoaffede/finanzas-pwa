@@ -140,3 +140,31 @@ export const transferInput = z
   })
   .refine((t) => t.fromAccountId !== t.toAccountId, { message: "Elegí dos cuentas distintas", path: ["toAccountId"] });
 export type TransferInput = z.infer<typeof transferInput>;
+
+/** Aporte a un objetivo: de qué cuenta sale y adónde va a parar. */
+export const goalContributionInput = z.object({
+  date: isoDate.optional(),
+  /** En la moneda del objetivo. Negativo = sacar plata del objetivo. */
+  amountCents: cents.refine((n) => n !== 0, "Poné un monto."),
+  fromAccountId: z.string().uuid().nullish(),
+  /** Lo que salió de la cuenta si es de otra moneda que el objetivo. */
+  fromAmountCents: cents.positive().nullish(),
+  toAccountId: z.string().uuid().nullish(),
+  destination: z.string().trim().max(80).nullish(),
+  note: z.string().trim().max(200).nullish(),
+});
+export type GoalContributionBody = z.infer<typeof goalContributionInput>;
+
+/** Deja el aporte listo para guardar: el monto de la cuenta origen lleva el mismo signo, y si va a una cuenta no hace falta otro destino. */
+export function normalizeContribution(c: GoalContributionBody, today: string) {
+  const sign = c.amountCents < 0 ? -1 : 1;
+  return {
+    date: c.date ?? today,
+    amountCents: c.amountCents,
+    fromAccountId: c.fromAccountId ?? null,
+    fromAmountCents: c.fromAccountId && c.fromAmountCents ? sign * c.fromAmountCents : null,
+    toAccountId: c.toAccountId ?? null,
+    destination: c.toAccountId ? null : c.destination || null,
+    note: c.note || null,
+  };
+}

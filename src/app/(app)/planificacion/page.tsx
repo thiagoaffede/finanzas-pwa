@@ -4,7 +4,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ScenarioSimulator } from "@/components/forms/scenario-simulator";
-import { GoalContribution, GoalEditor, NewGoalForm } from "@/components/forms/goals-manager";
+import { GoalEditor, NewGoalForm } from "@/components/forms/goals-manager";
+import { GoalContributions } from "@/components/forms/goal-contributions";
 import { monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { buildCashflowInput, buildDashboard } from "@/lib/dashboard";
@@ -123,7 +124,7 @@ export default async function PlanificacionPage() {
                 </div>
               </div>
               {plan.pctOfMargin !== null && <p className="mt-3 text-xs text-ink-3">Es el {formatPct(plan.pctOfMargin, 0)} de tu margen mensual.</p>}
-              <GoalContribution goalId={g.id} canSave={canSave} currency={g.currency} />
+              <GoalContributions goal={g} accounts={ctx.accounts} canSave={canSave} />
             </Card>
           );
         })}

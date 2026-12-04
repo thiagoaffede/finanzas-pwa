@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
 import type { BillProvider, ISODate, Rate, YearMonth } from "@/types/finance";
@@ -592,7 +593,34 @@ export async function listGoals(db: Db) {
     .from(s.goalContributions)
     .groupBy(s.goalContributions.goalId);
   const byGoal = new Map(sums.map((r) => [r.goalId, Number(r.total)]));
-  return goals.map((g) => ({ ...g, savedCents: byGoal.get(g.id) ?? 0 }));
+  const contribs = await listGoalContributions(db);
+  return goals.map((g) => ({ ...g, savedCents: byGoal.get(g.id) ?? 0, contributions: contribs.filter((c) => c.goalId === g.id) }));
+}
+
+export type GoalContributionView = Awaited<ReturnType<typeof listGoalContributions>>[number];
+
+/** Aportes de todos los objetivos, del más nuevo al más viejo, con el nombre de las cuentas. */
+export async function listGoalContributions(db: Db) {
+  const from = alias(s.accounts, "from_account");
+  const to = alias(s.accounts, "to_account");
+  return db
+    .select({
+      id: s.goalContributions.id,
+      goalId: s.goalContributions.goalId,
+      date: s.goalContributions.date,
+      amountCents: s.goalContributions.amountCents,
+      fromAccountId: s.goalContributions.fromAccountId,
+      fromAccountName: from.name,
+      fromAmountCents: s.goalContributions.fromAmountCents,
+      toAccountId: s.goalContributions.toAccountId,
+      toAccountName: to.name,
+      destination: s.goalContributions.destination,
+      note: s.goalContributions.note,
+    })
+    .from(s.goalContributions)
+    .leftJoin(from, eq(s.goalContributions.fromAccountId, from.id))
+    .leftJoin(to, eq(s.goalContributions.toAccountId, to.id))
+    .orderBy(desc(s.goalContributions.date), desc(s.goalContributions.createdAt));
 }
 
 export async function createGoal(db: Db, g: { name: string; targetCents: number; targetDate?: ISODate | null; monthlyContributionCents?: number | null; currency?: "ARS" | "USD" }) {
@@ -609,9 +637,51 @@ export async function updateGoal(
   return row ?? null;
 }
 
-export async function addGoalContribution(db: Db, goalId: string, date: ISODate, amountCents: number) {
-  const [row] = await db.insert(s.goalContributions).values({ goalId, date, amountCents }).returning();
+export interface GoalContributionInput {
+  date: ISODate;
+  amountCents: number;
+  fromAccountId?: string | null;
+  fromAmountCents?: number | null;
+  toAccountId?: string | null;
+  destination?: string | null;
+  note?: string | null;
+}
+
+/**
+ * Aporte a un objetivo. Si sale de una cuenta se descuenta de su saldo, y si va a otra cuenta propia
+ * se le suma (como una transferencia). Si va a un plazo fijo u otro lugar, queda anotado en `destination`.
+ */
+export async function addGoalContribution(db: Db, goalId: string, c: GoalContributionInput) {
+  const [row] = await db.insert(s.goalContributions).values({ goalId, ...c }).returning();
   return row;
+}
+
+/** Revisa las cuentas de un aporte contra la moneda del objetivo. Devuelve el error o null. */
+export async function checkGoalContribution(db: Db, goalId: string, c: Partial<GoalContributionInput>): Promise<string | null> {
+  const [goal] = await db.select({ currency: s.goals.currency }).from(s.goals).where(eq(s.goals.id, goalId));
+  if (!goal) return "Objetivo no encontrado";
+  const ids = [c.fromAccountId, c.toAccountId].filter((x): x is string => Boolean(x));
+  const accs = ids.length ? await db.select({ id: s.accounts.id, currency: s.accounts.currency, kind: s.accounts.kind }).from(s.accounts).where(inArray(s.accounts.id, ids)) : [];
+  const from = c.fromAccountId ? accs.find((a) => a.id === c.fromAccountId) : null;
+  const to = c.toAccountId ? accs.find((a) => a.id === c.toAccountId) : null;
+  if (c.fromAccountId && !from) return "La cuenta de origen no existe.";
+  if (c.toAccountId && !to) return "La cuenta de destino no existe.";
+  if (from && to && from.id === to.id) return "La cuenta de origen y la de destino tienen que ser distintas.";
+  if (to && to.currency !== goal.currency) return `La cuenta de destino tiene que estar en ${goal.currency === "USD" ? "dólares" : "pesos"}, como el objetivo.`;
+  if (from && from.currency !== goal.currency && !c.fromAmountCents) return `Poné cuántos ${from.currency === "USD" ? "dólares" : "pesos"} salieron de la cuenta.`;
+  return null;
+}
+
+/** Editar un aporte: el saldo de las cuentas se recalcula solo con los datos nuevos. */
+export async function updateGoalContribution(db: Db, id: string, patch: Partial<GoalContributionInput>) {
+  const [row] = await db.update(s.goalContributions).set(patch).where(eq(s.goalContributions.id, id)).returning();
+  return row ?? null;
+}
+
+/** Borrar un aporte: la plata vuelve a la cuenta de la que salió (y sale de la de destino). */
+export async function deleteGoalContribution(db: Db, id: string) {
+  const [row] = await db.delete(s.goalContributions).where(eq(s.goalContributions.id, id)).returning();
+  return row ?? null;
 }
 
 // ─── Cotizaciones ───────────────────────────────────────────────────────────
@@ -717,6 +787,24 @@ export async function listAccounts(db: Db): Promise<AccountView[]> {
     .groupBy(s.transfers.toAccountId);
   for (const o of outs) delta.set(o.accountId, (delta.get(o.accountId) ?? 0) - Number(o.total));
   for (const i of ins) delta.set(i.accountId, (delta.get(i.accountId) ?? 0) + Number(i.total));
+  // Aportes a objetivos: salen de la cuenta origen y, si van a otra cuenta propia, entran en ella.
+  const goalOuts = await db
+    .select({
+      accountId: s.goalContributions.fromAccountId,
+      total: sql<string>`coalesce(sum(coalesce(${s.goalContributions.fromAmountCents}, ${s.goalContributions.amountCents})), 0)`,
+    })
+    .from(s.goalContributions)
+    .innerJoin(s.accounts, eq(s.goalContributions.fromAccountId, s.accounts.id))
+    .where(sql`${s.goalContributions.createdAt} > ${s.accounts.balanceSetAt}`)
+    .groupBy(s.goalContributions.fromAccountId);
+  const goalIns = await db
+    .select({ accountId: s.goalContributions.toAccountId, total: sql<string>`coalesce(sum(${s.goalContributions.amountCents}), 0)` })
+    .from(s.goalContributions)
+    .innerJoin(s.accounts, eq(s.goalContributions.toAccountId, s.accounts.id))
+    .where(sql`${s.goalContributions.createdAt} > ${s.accounts.balanceSetAt}`)
+    .groupBy(s.goalContributions.toAccountId);
+  for (const o of goalOuts) if (o.accountId) delta.set(o.accountId, (delta.get(o.accountId) ?? 0) - Number(o.total));
+  for (const i of goalIns) if (i.accountId) delta.set(i.accountId, (delta.get(i.accountId) ?? 0) + Number(i.total));
   return rows.map((r) => ({
     id: r.id,
     name: r.name,

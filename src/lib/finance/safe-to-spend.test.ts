@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateSafeToSpend } from "./safe-to-spend";
+import { calculateSafeFromBalance, calculateSafeToSpend } from "./safe-to-spend";
 
 const base = {
   today: "2026-11-21",
@@ -41,5 +41,40 @@ describe("safe-to-spend", () => {
   it("descuenta el colchón", () => {
     const r = calculateSafeToSpend({ ...base, bufferCents: 5_000_000 });
     expect(r.availableMonthCents).toBe(50_000_000);
+  });
+});
+
+describe("calculateSafeFromBalance: solo vencimientos del mes", () => {
+  it("no resta lo del mes que viene aunque venza antes del cobro, pero lo avisa", () => {
+    const r = calculateSafeFromBalance({
+      today: "2026-12-04",
+      balanceCents: 391_735_00,
+      untilDate: "2027-01-06",
+      goalContributionsCents: 0,
+      obligations: [
+        { label: "Gimnasio", amountCents: 50_000_00, dueDate: "2026-12-10" },
+        { label: "Telefonía móvil", amountCents: 14_000_00, dueDate: "2027-01-05" },
+        { label: "Luz", amountCents: 30_000_00, dueDate: "2027-01-20" },
+        { label: "Atrasado", amountCents: 1_000_00, dueDate: "2026-11-28" },
+        { label: "Pagado", amountCents: 9_000_00, dueDate: "2026-12-02", paid: true },
+      ],
+    });
+    expect(r.pendingObligationsCents).toBe(51_000_00);
+    expect(r.upcoming?.map((o) => o.label)).toEqual(["Telefonía móvil"]);
+  });
+
+  it("si el cobro es antes de fin de mes, corta en el cobro", () => {
+    const r = calculateSafeFromBalance({
+      today: "2026-12-01",
+      balanceCents: 100_000_00,
+      untilDate: "2026-12-05",
+      goalContributionsCents: 0,
+      obligations: [
+        { label: "A", amountCents: 10_00, dueDate: "2026-12-04" },
+        { label: "B", amountCents: 20_00, dueDate: "2026-12-20" },
+      ],
+    });
+    expect(r.pendingObligationsCents).toBe(10_00);
+    expect(r.upcoming).toEqual([]);
   });
 });

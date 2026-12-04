@@ -14,6 +14,7 @@ import { formatARS, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
 import type { PaymentMethod } from "@/types/finance";
 import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/lib/ui/toast";
 
 export const CATEGORIES = ["Comida", "Hogar", "Traslados", "Salud", "Deporte", "Salidas", "Ropa", "Servicios", "Suscripciones", "Educación", "Facultad", "Regalos", "Otros"];
 
@@ -140,6 +141,7 @@ export function QuickExpense({
 
   function reset(msg: string) {
     setSaved(msg);
+    toast(msg === "Guardado" ? (income ? "Ingreso guardado" : "Gasto guardado") : msg);
     setTimeout(() => setSaved(null), 2200);
     setAmount(0);
     setDescription("");
@@ -377,7 +379,6 @@ export function QuickExpense({
             {saved ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {saved ? "Guardado" : income ? (isSalary ? "Guardar sueldo" : "Guardar ingreso") : later ? "Anotar vencimiento" : "Guardar gasto"}
           </Button>
-          {saved && saved !== "Guardado" && <span className="text-xs text-good">{saved}</span>}
           {error && <span className="text-xs text-bad">{error}</span>}
           {budgetMsg && !error && (
             <span className={`w-full text-xs ${budgetMsg.tone === "bad" ? "text-bad" : budgetMsg.tone === "warn" ? "text-warn" : "text-ink-3"}`}>{budgetMsg.text}</span>

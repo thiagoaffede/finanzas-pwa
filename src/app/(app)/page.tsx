@@ -13,6 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { Stat } from "@/components/ui/stat";
 import { RollingNumber } from "@/components/ui/rolling-number";
 import { LargeTitle } from "@/components/ui/page-header";
+import { AppBadge } from "@/components/layout/app-badge";
+import { dueBadgeCount } from "@/lib/alerts";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
@@ -170,6 +172,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       {ctx.demo ? <DemoNotice /> : <SetupNotice ctx={ctx} />}
+      {!ctx.demo && <AppBadge count={dueBadgeCount(due, ctx.today)} />}
 
       {/*
         Dos paneles como en "Planner": a la izquierda el día (reloj, calendario, cómo venís)

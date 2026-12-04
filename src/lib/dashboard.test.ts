@@ -144,3 +144,15 @@ describe("flujo de caja: cuánto te sobra y lo ahorrado", () => {
     expect(jan.totalCents).toBe(jan.cashCents + jan.savedCents);
   });
 });
+
+describe("tablero: lo que ya separaste para objetivos", () => {
+  it("muestra el aporte del mes desde una cuenta y no lo vuelve a restar", () => {
+    const base = ctxFor("2026-12-04");
+    const contribution = { id: "c", goalId: "g", date: "2026-12-04", amountCents: 200_000_00, fromAccountId: "a", fromAccountName: "BBVA", toAccountId: null, toAccountName: null, fromAmountCents: null, destination: "FCI", note: null };
+    const goal = { id: "g", name: "Mudanza", targetCents: 3_000_000_00, savedCents: 200_000_00, monthlyContributionCents: 0, targetDate: null, currency: "ARS" as const, contributions: [contribution] };
+    const old = { ...contribution, id: "old", date: "2026-11-20" };
+    const d = buildDashboard({ ...base, goals: [{ ...goal, contributions: [contribution, old] }] } as unknown as FinanceContext);
+    expect(d.goalContributedCents).toBe(200_000_00);
+    expect(d.safe.goalContributionsCents).toBe(0);
+  });
+});

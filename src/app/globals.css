@@ -388,6 +388,33 @@ body {
   from { opacity: 0; transform: scale(0.92); }
 }
 
+/* Pantalla de arranque dentro de la app instalada (sigue a la imagen de arranque de iOS sin corte). */
+#app-splash {
+  display: none;
+}
+@media (display-mode: standalone) {
+  #app-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--page-bg);
+    background-color: var(--color-background);
+    pointer-events: none;
+    animation: splash-out 0.5s var(--ease-sheet) 0.3s forwards;
+  }
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+    visibility: hidden;
+  }
+}
+
 /* Con "Reducir movimiento" no hay animaciones (todo cambia al instante). */
 @media (prefers-reduced-motion: reduce) {
   *,

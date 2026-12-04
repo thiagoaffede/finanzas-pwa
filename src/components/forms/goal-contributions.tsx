@@ -15,10 +15,12 @@ import { parseRatePct } from "@/lib/finance/interest";
 import { FixedTermPreview, RateInput } from "./fixed-term";
 import type { GoalContributionView } from "@/lib/data/repository";
 import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/lib/ui/toast";
+import { confetti } from "@/lib/ui/confetti";
 
 type Currency = "ARS" | "USD";
 type Account = { id: string; name: string; kind: string; balanceCents: number; currency?: Currency };
-type Goal = { id: string; name: string; currency?: Currency; contributions: GoalContributionView[] };
+type Goal = { id: string; name: string; currency?: Currency; contributions: GoalContributionView[]; savedCents?: number; targetCents?: number };
 
 /** Lugares comunes donde queda la plata de un objetivo cuando no es una cuenta cargada. */
 const PLACES = ["FCI / inversión", "Efectivo guardado"];
@@ -186,6 +188,12 @@ function ContributionDialog({
     const r = c ? await send(`${url}/${c.id}`, "PATCH", body) : await send(url, "POST", body);
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    const saved = goal.savedCents ?? 0;
+    const after = saved + body.amountCents - (c?.amountCents ?? 0);
+    if (goal.targetCents && saved < goal.targetCents && after >= goal.targetCents) {
+      confetti();
+      toast(`¡Llegaste a la meta de ${goal.name}!`);
+    } else toast(withdraw ? "Retiro guardado" : "Aporte guardado");
     onClose();
     router.refresh();
   }

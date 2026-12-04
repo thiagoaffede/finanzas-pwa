@@ -8,6 +8,13 @@ export interface PushPayload {
   body: string;
   url: string;
   tag: string;
+  /** Número para el ícono de la app (vencimientos de hoy o atrasados). */
+  badge?: number;
+}
+
+/** Vencimientos impagos de hoy o atrasados: el número rojo del ícono de la app. */
+export function dueBadgeCount(items: { paid: boolean; dueDate: string }[], today: string): number {
+  return items.filter((i) => !i.paid && i.dueDate <= today).length;
 }
 
 /** Días antes del vencimiento en que avisamos (0 = el mismo día). Uno por día como máximo. */
@@ -35,6 +42,7 @@ export function buildDueAlert(items: DueItem[], today: string, days: number[] = 
     body: lines.join("\n"),
     url: "/movimientos",
     tag: `vencimientos-${today}`,
+    badge: dueBadgeCount(items, today),
   };
 }
 

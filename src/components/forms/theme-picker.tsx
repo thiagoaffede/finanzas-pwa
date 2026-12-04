@@ -30,6 +30,11 @@ function apply(t: Theme) {
   }
   if (t === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
+  // La barra de estado del celu sigue al tema elegido (con "Automático", cada etiqueta vuelve a su color).
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    const own = m.media.includes("dark") ? "#0d131d" : "#e4eaf0";
+    m.content = t === "system" ? own : t === "dark" ? "#0d131d" : "#e4eaf0";
+  });
   listeners.forEach((l) => l());
 }
 

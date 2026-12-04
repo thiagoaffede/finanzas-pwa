@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     method,
     documentId,
     ok: Boolean(result?.ok),
-    draft: result?.ok ? result.draft : {},
+    draft: result?.ok ? result.draft : (result?.partial ?? {}),
     warnings,
     raw: extraction ?? null,
     message: error,
@@ -107,6 +107,6 @@ async function read(kind: DocumentKind, data: Uint8Array, mimeType: string): Pro
 
 function normalize(kind: DocumentKind, extraction: unknown) {
   const result = kind === "payslip" ? parsePayslipExtraction(extraction) : parseBillExtraction(extraction);
-  if (!result.ok) return { ok: false as const, errors: result.errors, raw: extraction };
+  if (!result.ok) return { ok: false as const, errors: result.errors, partial: "partial" in result ? result.partial : undefined, raw: extraction };
   return { ok: true as const, draft: result.value, warnings: result.warnings, raw: extraction };
 }

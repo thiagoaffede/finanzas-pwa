@@ -51,6 +51,38 @@ describe("lectura sin IA de boletas", () => {
     expect(r.ok && r.value).toMatchObject({ provider: "EDES", billingPeriod: "2026-10", dueDate: "2026-11-28", amountCents: 4_500_000 });
   });
 
+  it("BVC/BVNET: punto decimal y etiquetas lejos de los valores (talón fecha + importe)", () => {
+    // Orden real del texto que da pdf.js en una factura de BVNET (datos personales cambiados).
+    const BVNET = [
+      "CALLE FALSA 123",
+      "$35180.01",
+      "13/12/26 $35180.01",
+      "13/12/26 $35180.01",
+      "01/12/26",
+      "ABONO INTERNET FTTH 300MB DIC-26 49400.00",
+      "-14820.00",
+      "GASTOS ADMINISTRATIVOS 600.00",
+      "23/12/26 $ 35180.01",
+      "BVNET S.A IVA RESPONSABLE INSCRIPTO",
+      "IMPORTE",
+      "VTO.al",
+      "VTO.al",
+      "FACTURA Nº :IMPORTE",
+      "VTO FACTURA",
+      "Otros Impuestos Nacionales Indirectos $ 0,00",
+      "6105.62IVA TOTAL CONTENIDO 21% : $",
+    ].join("\n");
+    const { extraction, found } = billFromText(BVNET);
+    expect(found).toEqual(expect.arrayContaining(["monto", "vencimiento", "empresa"]));
+    const r = parseBillExtraction(extraction);
+    expect(r.ok && r.value).toMatchObject({ provider: "BVC", dueDate: "2026-12-13", secondDueDate: "2026-12-23", amountCents: 3_518_001, billingPeriod: "2026-12" });
+  });
+
+  it("un $ 0,00 suelto no es el total", () => {
+    const { extraction } = billFromText("Factura\nOtros impuestos $ 0,00\nVencimiento 10/12/2026");
+    expect(extraction.monto).toBe("");
+  });
+
   it("sin datos reconocibles no inventa", () => {
     const { extraction, found } = billFromText("Hola, esto no es una boleta");
     expect(found).toEqual([]);

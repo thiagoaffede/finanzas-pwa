@@ -107,7 +107,7 @@ export function DocumentUpload({ kind, canSave = true }: { kind: "bill" | "paysl
 }
 
 /** Achica fotos grandes (máx. 2000 px, JPEG) para no pasar el límite de 4 MB y ahorrar espacio. */
-async function shrinkImage(file: File): Promise<File> {
+export async function shrinkImage(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || file.size < 1_500_000) return file;
   try {
     const bitmap = await createImageBitmap(file);

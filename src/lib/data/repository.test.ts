@@ -113,6 +113,18 @@ describe("repositorio (PGlite)", () => {
     for (const t of coto) await repo.deleteTransaction(db, t.id);
   });
 
+  it("ticket: se guarda, se reemplaza y se borra con el movimiento", async () => {
+    const tx = (await repo.createTransaction(db, { date: TODAY, amountCents: 1_000_00, category: "Comida", description: "Kiosco", paymentMethod: "contado", installmentsCount: 1, isIncome: false, owedCents: 0 }))!;
+    const file = { mimeType: "image/png", fileName: "t.png", data: new Uint8Array([1, 2, 3]) };
+    const first = (await repo.setTransactionTicket(db, tx.id, file))!;
+    const second = (await repo.setTransactionTicket(db, tx.id, file))!;
+    expect(await repo.getDocumentFile(db, first)).toBeNull(); // el anterior se borra
+    expect((await repo.getDocumentFile(db, second))?.data.byteLength).toBe(3);
+    expect(await repo.deleteUnconfirmedDocument(db, second)).toBe(false); // está en uso
+    await repo.deleteTransaction(db, tx.id);
+    expect(await repo.getDocumentFile(db, second)).toBeNull();
+  });
+
   it("transferencias: mueven saldo entre cuentas sin ser gasto ni ingreso", async () => {
     const banco = await repo.createAccount(db, { name: "Banco T", kind: "banco", balanceCents: 100_000_00 });
     const mp = await repo.createAccount(db, { name: "Billetera T", kind: "billetera", balanceCents: 10_000_00 });

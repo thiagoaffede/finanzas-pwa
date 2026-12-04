@@ -469,6 +469,16 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .limit(opts.limit ?? 1000);
 }
 
+/** Detalle y categoría de los gastos del último año (para sugerir la categoría de los nuevos). */
+export async function categoryHistory(db: Db, since: ISODate) {
+  return db
+    .select({ description: s.transactions.description, category: s.transactions.category })
+    .from(s.transactions)
+    .where(and(eq(s.transactions.isIncome, false), sql`${s.transactions.billId} is null`, gte(s.transactions.date, since)))
+    .orderBy(desc(s.transactions.date))
+    .limit(3000);
+}
+
 export interface MovementFilters {
   /** Texto libre: descripción, categoría, ítem o notas. */
   q?: string;

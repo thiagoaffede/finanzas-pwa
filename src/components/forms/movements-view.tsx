@@ -18,6 +18,7 @@ import { send } from "@/lib/client-api";
 import type { TransferView, TxView } from "@/lib/data/context";
 import type { MovementFilters } from "@/lib/data/repository";
 import { MovementFiltersBar } from "./movement-filters";
+import type { CategoryHints } from "@/lib/finance/category-guess";
 
 const METHOD: Record<string, string> = { contado: "Efectivo", debito: "Débito", tarjeta: "Tarjeta", cuotas: "Cuotas", transferencia: "Transf." };
 const fmtDate = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
@@ -34,7 +35,9 @@ export function MovementsView({
   budgets = [],
   filters = null,
   month,
+  categoryHints,
 }: {
+  categoryHints?: CategoryHints;
   filters?: MovementFilters | null;
   month?: string;
   budgets?: BudgetHint[];
@@ -96,6 +99,7 @@ export function MovementsView({
           salary={salary}
           nextPayday={nextPayday}
           budgets={budgets}
+          categoryHints={categoryHints}
           onSynced={() => {
             setLocal(readQueue());
             router.refresh();

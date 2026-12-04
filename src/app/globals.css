@@ -40,7 +40,7 @@
 
   --animate-sheet-in: sheet-in 0.5s var(--ease-sheet) both;
   --animate-fade-in: fade-in 0.25s ease-out both;
-  --animate-page-in: page-in 0.42s var(--ease-sheet) both;
+  --animate-page-in: page-in 0.42s var(--ease-sheet) backwards;
   --animate-island-in: island-in 0.55s var(--ease-spring) both;
   --animate-pop-in: pop-in 0.45s var(--ease-spring) both;
 }

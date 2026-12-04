@@ -38,13 +38,20 @@ export function Segmented<T extends string | number | boolean>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("relative grid rounded-xl bg-ink/[0.06] p-[3px]", size === "sm" ? "text-xs" : "text-sm", className)}
+      className={cn(
+        "relative grid rounded-xl bg-ink/[0.06] p-[3px]",
+        size === "sm" ? "text-xs" : "text-sm",
+        className,
+      )}
       style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
     >
       <span
         aria-hidden
         className="absolute bottom-[3px] left-[3px] top-[3px] rounded-[9px] bg-surface shadow-[0_3px_8px_rgba(0,0,0,0.12),0_3px_1px_rgba(0,0,0,0.04)] transition-transform duration-500 ease-spring"
-        style={{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${index * 100}%)` }}
+        style={{
+          width: `calc((100% - 6px) / ${n})`,
+          transform: `translateX(${index * 100}%)`,
+        }}
       />
       {options.map((o) => {
         const active = o.value === value;

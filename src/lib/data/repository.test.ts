@@ -91,6 +91,40 @@ describe("repositorio (PGlite)", () => {
     await repo.updateAccount(db, acc.id, { archived: true });
   });
 
+  it("pagar una boleta es todo o nada: si falla el gasto, la boleta sigue pendiente", async () => {
+    const b = await repo.createBill(db, { provider: "OTRO", providerLabel: "Atómica", billingPeriod: "2026-11", dueDate: "2026-11-20", amountCents: 10_000_00, status: "pending", recurring: true });
+    // Una cuenta que no existe hace fallar el alta del movimiento (clave foránea).
+    await expect(repo.setBillPaid(db, b.id, true, TODAY, { accountId: crypto.randomUUID() })).rejects.toThrow();
+    const bills = (await repo.listBills(db, { from: "2026-11-01" })).filter((x) => x.providerLabel === "Atómica");
+    expect(bills).toHaveLength(1); // no se creó el del mes siguiente
+    expect(bills[0].status).toBe("pending");
+    expect((await repo.listTransactions(db, { month: "2026-11" })).some((t) => t.billId === b.id)).toBe(false);
+    await repo.deleteBill(db, b.id);
+  });
+
+  it("buscar movimientos: texto en todos los meses, categoría y tipo", async () => {
+    await repo.createTransaction(db, { date: "2026-08-03", amountCents: 5_000_00, category: "Comida", description: "Super Coto", paymentMethod: "debito", installmentsCount: 1, isIncome: false, owedCents: 0 });
+    await repo.createTransaction(db, { date: "2026-11-05", amountCents: 7_000_00, category: "Comida", description: "coto online", paymentMethod: "debito", installmentsCount: 1, isIncome: false, owedCents: 0 });
+    const coto = await repo.searchTransactions(db, { q: "COTO" });
+    expect(coto.map((t) => t.date)).toEqual(["2026-11-05", "2026-08-03"]);
+    expect(await repo.searchTransactions(db, { q: "coto", month: "2026-08" })).toHaveLength(1);
+    expect(await repo.searchTransactions(db, { q: "coto", type: "ingreso" })).toHaveLength(0);
+    expect(await repo.searchTransactions(db, { q: "100%" })).toHaveLength(0);
+    for (const t of coto) await repo.deleteTransaction(db, t.id);
+  });
+
+  it("ticket: se guarda, se reemplaza y se borra con el movimiento", async () => {
+    const tx = (await repo.createTransaction(db, { date: TODAY, amountCents: 1_000_00, category: "Comida", description: "Kiosco", paymentMethod: "contado", installmentsCount: 1, isIncome: false, owedCents: 0 }))!;
+    const file = { mimeType: "image/png", fileName: "t.png", data: new Uint8Array([1, 2, 3]) };
+    const first = (await repo.setTransactionTicket(db, tx.id, file))!;
+    const second = (await repo.setTransactionTicket(db, tx.id, file))!;
+    expect(await repo.getDocumentFile(db, first)).toBeNull(); // el anterior se borra
+    expect((await repo.getDocumentFile(db, second))?.data.byteLength).toBe(3);
+    expect(await repo.deleteUnconfirmedDocument(db, second)).toBe(false); // está en uso
+    await repo.deleteTransaction(db, tx.id);
+    expect(await repo.getDocumentFile(db, second)).toBeNull();
+  });
+
   it("transferencias: mueven saldo entre cuentas sin ser gasto ni ingreso", async () => {
     const banco = await repo.createAccount(db, { name: "Banco T", kind: "banco", balanceCents: 100_000_00 });
     const mp = await repo.createAccount(db, { name: "Billetera T", kind: "billetera", balanceCents: 10_000_00 });

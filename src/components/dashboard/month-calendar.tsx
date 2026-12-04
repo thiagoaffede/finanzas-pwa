@@ -89,7 +89,7 @@ export function MonthCalendar({ today, days, className }: { today: ISODate; days
                   className={cn(
                     "num flex h-9 w-9 items-center justify-center rounded-xl text-sm transition-colors",
                     c.inMonth ? "text-ink" : "text-ink-3/60",
-                    isToday && "bg-ink font-semibold text-white shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
+                    isToday && "bg-ink font-semibold text-paper shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
                     isSel && "bg-ink/[0.08] font-medium",
                     !isToday && !isSel && "hover:bg-ink/[0.05]",
                   )}

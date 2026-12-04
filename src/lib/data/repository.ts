@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
@@ -8,6 +8,7 @@ import type { IndexData, RentContract } from "@/lib/finance/rent-adjustment";
 import type { BillInput, BillPatch, TransactionInput, TransactionPatch, TransferInput } from "@/lib/schemas";
 import { addMonths, addMonthsToDate, lastDayOfMonth } from "@/lib/finance/dates";
 import { splitCents } from "@/lib/finance/money";
+import { atomic, type Query } from "./atomic";
 import { cardInstallmentDue } from "@/lib/finance/card";
 import type { IndicesSyncResult } from "@/lib/market/official-indices";
 import type { ScalesSyncResult } from "@/lib/market/faecys-sync";
@@ -340,25 +341,11 @@ export async function setBillPaid(
 ) {
   const [bill] = await db.select().from(s.bills).where(eq(s.bills.id, id));
   if (!bill) return null;
-  await db.delete(s.transactions).where(eq(s.transactions.billId, id));
   const amountCents = opts.amountCents ?? bill.amountCents;
-  const [row] = await db
-    .update(s.bills)
-    .set({ status: paid ? "paid" : "pending", paidAt: paid ? paidAt : null, amountCents, updatedAt: new Date() })
-    .where(eq(s.bills.id, id))
-    .returning();
-  if (!paid) return row;
 
-  await db.insert(s.transactions).values({
-    date: paidAt,
-    amountCents,
-    category: bill.category ?? "Servicios",
-    description: billName(bill),
-    accountId: opts.accountId ?? null,
-    paymentMethod: "debito",
-    billId: id,
-  });
-  if (bill.recurring) {
+  // Gasto fijo: el del próximo período, si todavía no existe.
+  let next: typeof s.bills.$inferInsert | null = null;
+  if (paid && bill.recurring) {
     const every = Math.max(1, bill.recurrenceMonths);
     const nextPeriod = addMonths(bill.billingPeriod, every);
     const same = and(
@@ -368,7 +355,7 @@ export async function setBillPaid(
     );
     const [exists] = await db.select({ id: s.bills.id }).from(s.bills).where(same);
     if (!exists) {
-      await db.insert(s.bills).values({
+      next = {
         provider: bill.provider,
         providerLabel: bill.providerLabel,
         accountNumber: bill.accountNumber,
@@ -378,54 +365,94 @@ export async function setBillPaid(
         recurring: true,
         recurrenceMonths: every,
         category: bill.category,
-      });
+      };
     }
   }
+
+  // Todo junto: si algo falla no queda la boleta paga sin su gasto (ni al revés).
+  const results = await atomic(db, (q) => {
+    const queries: Query[] = [
+      q.delete(s.transactions).where(eq(s.transactions.billId, id)),
+      q
+        .update(s.bills)
+        .set({ status: paid ? "paid" : "pending", paidAt: paid ? paidAt : null, amountCents, updatedAt: new Date() })
+        .where(eq(s.bills.id, id))
+        .returning(),
+    ];
+    if (paid) {
+      queries.push(
+        q.insert(s.transactions).values({
+          date: paidAt,
+          amountCents,
+          category: bill.category ?? "Servicios",
+          description: billName(bill),
+          accountId: opts.accountId ?? null,
+          paymentMethod: "debito",
+          billId: id,
+        }),
+      );
+      if (next) queries.push(q.insert(s.bills).values(next));
+    }
+    return queries;
+  });
+  const [row] = results[1] as (typeof s.bills.$inferSelect)[];
   return row;
 }
 
-const PROVIDER_LABEL: Record<string, string> = { EDES: "EDES (luz)", CAMUZZI: "Camuzzi (gas)", BVC: "BVC (agua)", PERSONAL: "Personal" };
+const PROVIDER_LABEL: Record<string, string> = { EDES: "EDES (luz)", CAMUZZI: "Camuzzi (gas)", BVC: "BVC (internet)", PERSONAL: "Personal" };
 function billName(b: { provider: string; providerLabel: string | null }) {
   return b.provider === "OTRO" ? b.providerLabel || "Vencimiento" : PROVIDER_LABEL[b.provider] ?? b.provider;
 }
 
 // ─── Movimientos y cuotas ───────────────────────────────────────────────────
-/** Cuotas (o el único pago con tarjeta) de un gasto: se pagan con el resumen, según el cierre de la tarjeta. */
-async function writeInstallments(db: Db, tx: { id: string; date: string; amountCents: number; installmentsCount: number; paymentMethod: string; accountId: string | null }) {
+type InstallmentSource = { id: string; date: string; amountCents: number; installmentsCount: number; paymentMethod: string; accountId: string | null };
+
+/**
+ * Cuotas (o el único pago con tarjeta) de un gasto: se pagan con el resumen, según el cierre de la tarjeta.
+ * Lee lo necesario y devuelve las escrituras, para hacerlas junto con el gasto en `atomic`.
+ */
+async function planInstallments(db: Db, tx: InstallmentSource): Promise<(q: Db) => Query[]> {
   // Las cuotas ya pagadas con un resumen siguen pagadas aunque se edite la compra.
   const before = await db.select({ number: s.installments.number, paid: s.installments.paid, paidTransferId: s.installments.paidTransferId }).from(s.installments).where(eq(s.installments.transactionId, tx.id));
   const wasPaid = new Map(before.filter((b) => b.paid).map((b) => [b.number, b.paidTransferId]));
-  await db.delete(s.installments).where(eq(s.installments.transactionId, tx.id));
   const onCard = tx.paymentMethod === "cuotas" || tx.paymentMethod === "tarjeta";
-  if (!onCard) return;
   const count = tx.paymentMethod === "cuotas" ? tx.installmentsCount : 1;
-  const [card] = tx.accountId
-    ? await db.select({ closingDay: s.accounts.closingDay, dueDay: s.accounts.dueDay }).from(s.accounts).where(eq(s.accounts.id, tx.accountId))
+  const [card] =
+    onCard && tx.accountId
+      ? await db.select({ closingDay: s.accounts.closingDay, dueDay: s.accounts.dueDay }).from(s.accounts).where(eq(s.accounts.id, tx.accountId))
+      : [];
+  const rows = onCard
+    ? splitCents(tx.amountCents, count).map((amountCents, i) => ({
+        transactionId: tx.id,
+        number: i + 1,
+        total: count,
+        dueDate: cardInstallmentDue(tx.date, i + 1, card),
+        amountCents,
+        paid: wasPaid.has(i + 1),
+        paidTransferId: wasPaid.get(i + 1) ?? null,
+      }))
     : [];
-  const amounts = splitCents(tx.amountCents, count);
-  await db.insert(s.installments).values(
-    amounts.map((amountCents, i) => ({
-      transactionId: tx.id,
-      number: i + 1,
-      total: count,
-      dueDate: cardInstallmentDue(tx.date, i + 1, card),
-      amountCents,
-      paid: wasPaid.has(i + 1),
-      paidTransferId: wasPaid.get(i + 1) ?? null,
-    })),
-  );
+  return (q) => [
+    q.delete(s.installments).where(eq(s.installments.transactionId, tx.id)),
+    ...(rows.length ? [q.insert(s.installments).values(rows)] : []),
+  ];
 }
 
 export async function createTransaction(db: Db, tx: TransactionInput) {
   const installmentsCount = tx.paymentMethod === "cuotas" ? tx.installmentsCount : 1;
-  const [created] = await db
-    .insert(s.transactions)
-    .values({ ...tx, installmentsCount })
-    .onConflictDoNothing({ target: s.transactions.clientId })
-    .returning();
-  if (!created) return null; // ya existía (reintento de la cola offline)
-  if (!created.isIncome) await writeInstallments(db, created);
-  return created;
+  if (tx.clientId) {
+    const [dup] = await db.select({ id: s.transactions.id }).from(s.transactions).where(eq(s.transactions.clientId, tx.clientId));
+    if (dup) return null; // ya existía (reintento de la cola offline)
+  }
+  const id = crypto.randomUUID();
+  const cuotas = tx.isIncome
+    ? null
+    : await planInstallments(db, { id, date: tx.date, amountCents: tx.amountCents, installmentsCount, paymentMethod: tx.paymentMethod ?? "contado", accountId: tx.accountId ?? null });
+  const [inserted] = await atomic(db, (q) => [
+    q.insert(s.transactions).values({ ...tx, id, installmentsCount }).returning(),
+    ...(cuotas ? cuotas(q) : []),
+  ]);
+  return (inserted as (typeof s.transactions.$inferSelect)[])[0] ?? null;
 }
 
 export async function listTransactions(db: Db, opts: { month?: YearMonth; from?: ISODate; to?: ISODate; limit?: number } = {}) {
@@ -440,6 +467,45 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(s.transactions.date), desc(s.transactions.createdAt))
     .limit(opts.limit ?? 1000);
+}
+
+/** Detalle y categoría de los gastos del último año (para sugerir la categoría de los nuevos). */
+export async function categoryHistory(db: Db, since: ISODate) {
+  return db
+    .select({ description: s.transactions.description, category: s.transactions.category })
+    .from(s.transactions)
+    .where(and(eq(s.transactions.isIncome, false), sql`${s.transactions.billId} is null`, gte(s.transactions.date, since)))
+    .orderBy(desc(s.transactions.date))
+    .limit(3000);
+}
+
+export interface MovementFilters {
+  /** Texto libre: descripción, categoría, ítem o notas. */
+  q?: string;
+  month?: YearMonth;
+  accountId?: string;
+  category?: string;
+  type?: "gasto" | "ingreso";
+}
+
+/** Busca movimientos en todos los meses (o en uno), del más nuevo al más viejo. */
+export async function searchTransactions(db: Db, f: MovementFilters, limit = 300) {
+  const conds = [];
+  if (f.month) conds.push(gte(s.transactions.date, `${f.month}-01`), lte(s.transactions.date, lastDayOfMonth(f.month)));
+  if (f.accountId) conds.push(eq(s.transactions.accountId, f.accountId));
+  if (f.category) conds.push(eq(s.transactions.category, f.category));
+  if (f.type) conds.push(eq(s.transactions.isIncome, f.type === "ingreso"));
+  const q = f.q?.trim();
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    conds.push(or(ilike(s.transactions.description, like), ilike(s.transactions.category, like), ilike(s.transactions.item, like), ilike(s.transactions.notes, like))!);
+  }
+  return db
+    .select()
+    .from(s.transactions)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(desc(s.transactions.date), desc(s.transactions.createdAt))
+    .limit(limit);
 }
 
 /**
@@ -539,28 +605,76 @@ export async function payCardStatement(
   if (from.currency !== card.currency) return { ok: false, error: "La cuenta y la tarjeta tienen que estar en la misma moneda." };
   const items = await listStatementInstallments(db, p.cardAccountId, p.dueDate);
   if (items.length === 0) return { ok: false, error: "No hay cuotas impagas con ese vencimiento." };
-  const [tr] = await db
-    .insert(s.transfers)
-    .values({ date: p.date, fromAccountId: p.fromAccountId, toAccountId: p.cardAccountId, amountCents: p.amountCents, note: `Pago resumen ${card.name} (vence ${p.dueDate.split("-").reverse().join("/")})` })
-    .returning();
-  await db.update(s.installments).set({ paid: true, paidTransferId: tr.id }).where(inArray(s.installments.id, items.map((i) => i.id)));
-  return { ok: true, transferId: tr.id, installments: items.length };
+  const transferId = crypto.randomUUID();
+  await atomic(db, (q) => [
+    q
+      .insert(s.transfers)
+      .values({ id: transferId, date: p.date, fromAccountId: p.fromAccountId, toAccountId: p.cardAccountId, amountCents: p.amountCents, note: `Pago resumen ${card.name} (vence ${p.dueDate.split("-").reverse().join("/")})` }),
+    q.update(s.installments).set({ paid: true, paidTransferId: transferId }).where(inArray(s.installments.id, items.map((i) => i.id))),
+  ]);
+  return { ok: true, transferId, installments: items.length };
 }
 
 /** Edita un movimiento. Si era en cuotas y cambió el monto o la fecha, rehace las cuotas. */
 export async function updateTransaction(db: Db, id: string, patch: TransactionPatch) {
-  const [row] = await db.update(s.transactions).set({ ...patch, updatedAt: new Date() }).where(eq(s.transactions.id, id)).returning();
-  if (!row) return null;
-  if (row.billId && patch.amountCents) await db.update(s.bills).set({ amountCents: patch.amountCents, updatedAt: new Date() }).where(eq(s.bills.id, row.billId));
-  if (!row.isIncome && (patch.amountCents || patch.date || patch.accountId !== undefined)) await writeInstallments(db, row);
-  return row;
+  const [current] = await db.select().from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current) return null;
+  const merged = { ...current, ...patch };
+  const cuotas =
+    !merged.isIncome && (patch.amountCents || patch.date || patch.accountId !== undefined)
+      ? await planInstallments(db, { id, date: merged.date, amountCents: merged.amountCents, installmentsCount: merged.installmentsCount, paymentMethod: merged.paymentMethod, accountId: merged.accountId ?? null })
+      : null;
+  const [updated] = await atomic(db, (q) => [
+    q.update(s.transactions).set({ ...patch, updatedAt: new Date() }).where(eq(s.transactions.id, id)).returning(),
+    ...(current.billId && patch.amountCents ? [q.update(s.bills).set({ amountCents: patch.amountCents, updatedAt: new Date() }).where(eq(s.bills.id, current.billId))] : []),
+    ...(cuotas ? cuotas(q) : []),
+  ]);
+  return (updated as (typeof s.transactions.$inferSelect)[])[0] ?? null;
 }
 
 /** Borra un movimiento (y sus cuotas). Si era el pago de una boleta, la boleta vuelve a pendiente. */
 export async function deleteTransaction(db: Db, id: string) {
-  const [row] = await db.delete(s.transactions).where(eq(s.transactions.id, id)).returning();
-  if (row?.billId) await db.update(s.bills).set({ status: "pending", paidAt: null, updatedAt: new Date() }).where(eq(s.bills.id, row.billId));
-  return row ?? null;
+  const [current] = await db.select({ billId: s.transactions.billId, documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current) return null;
+  const [deleted] = await atomic(db, (q) => [
+    q.delete(s.transactions).where(eq(s.transactions.id, id)).returning(),
+    ...(current.billId ? [q.update(s.bills).set({ status: "pending", paidAt: null, updatedAt: new Date() }).where(eq(s.bills.id, current.billId))] : []),
+    ...(current.documentId ? [q.delete(s.documents).where(eq(s.documents.id, current.documentId))] : []),
+  ]);
+  return (deleted as (typeof s.transactions.$inferSelect)[])[0] ?? null;
+}
+
+/** Guarda (o reemplaza) la foto del ticket de un movimiento. */
+export async function setTransactionTicket(db: Db, id: string, file: { mimeType: string; fileName: string | null; data: Uint8Array }) {
+  const [current] = await db.select({ documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current) return null;
+  const documentId = crypto.randomUUID();
+  await atomic(db, (q) => [
+    q.insert(s.documents).values({
+      id: documentId,
+      kind: "ticket",
+      mimeType: file.mimeType,
+      fileName: file.fileName,
+      sizeBytes: file.data.byteLength,
+      contentBase64: Buffer.from(file.data).toString("base64"),
+      method: "manual",
+      status: "confirmed",
+    }),
+    q.update(s.transactions).set({ documentId, updatedAt: new Date() }).where(eq(s.transactions.id, id)),
+    ...(current.documentId ? [q.delete(s.documents).where(eq(s.documents.id, current.documentId))] : []),
+  ]);
+  return documentId;
+}
+
+/** Saca la foto del ticket de un movimiento (y la borra). */
+export async function removeTransactionTicket(db: Db, id: string) {
+  const [current] = await db.select({ documentId: s.transactions.documentId }).from(s.transactions).where(eq(s.transactions.id, id));
+  if (!current?.documentId) return false;
+  await atomic(db, (q) => [
+    q.update(s.transactions).set({ documentId: null, updatedAt: new Date() }).where(eq(s.transactions.id, id)),
+    q.delete(s.documents).where(eq(s.documents.id, current.documentId!)),
+  ]);
+  return true;
 }
 
 /** Sueldos cobrados (los ingresos marcados como sueldo), del más nuevo al más viejo. */
@@ -701,7 +815,7 @@ export async function quoteHistory(db: Db, house: string, since: Date) {
 // ─── Documentos originales ──────────────────────────────────────────────────
 export async function createDocument(
   db: Db,
-  d: { kind: "bill" | "payslip"; mimeType: string; fileName: string | null; data: Uint8Array },
+  d: { kind: "bill" | "payslip" | "ticket"; mimeType: string; fileName: string | null; data: Uint8Array },
 ) {
   const [row] = await db
     .insert(s.documents)
@@ -737,7 +851,8 @@ export async function getDocumentFile(db: Db, id: string) {
 export async function deleteUnconfirmedDocument(db: Db, id: string) {
   const [bill] = await db.select({ id: s.bills.id }).from(s.bills).where(eq(s.bills.sourceDocumentId, id)).limit(1);
   const [slip] = await db.select({ id: s.payslips.id }).from(s.payslips).where(eq(s.payslips.sourceDocumentId, id)).limit(1);
-  if (bill || slip) return false;
+  const [tx] = await db.select({ id: s.transactions.id }).from(s.transactions).where(eq(s.transactions.documentId, id)).limit(1);
+  if (bill || slip || tx) return false;
   await db.delete(s.documents).where(eq(s.documents.id, id));
   return true;
 }
@@ -841,31 +956,38 @@ export async function createAccount(
   a: { name: string; kind: AccountKind; balanceCents: number; currency?: "ARS" | "USD"; fromAccountId?: string | null; date?: ISODate } & AccountInterestFields,
 ) {
   const fromOther = Boolean(a.fromAccountId && a.balanceCents > 0);
-  const [row] = await db
-    .insert(s.accounts)
-    .values({
-      name: a.name,
-      kind: a.kind,
-      currency: a.currency ?? "ARS",
-      openingBalanceCents: fromOther ? 0 : a.balanceCents,
-      balanceSetAt: new Date(),
-      annualRateBps: a.annualRateBps ?? null,
-      startDate: a.startDate ?? null,
-      termDays: a.termDays ?? null,
-    })
-    .returning();
-  if (fromOther) {
-    // Un instante después, para que la transferencia cuente sobre el saldo recién fijado.
-    await db.insert(s.transfers).values({
-      date: a.date ?? a.startDate ?? new Date().toISOString().slice(0, 10),
-      fromAccountId: a.fromAccountId!,
-      toAccountId: row.id,
-      amountCents: a.balanceCents,
-      note: a.kind === "plazo_fijo" ? `Plazo fijo ${a.name}` : `Apertura de ${a.name}`,
-      createdAt: new Date(row.balanceSetAt.getTime() + 1),
-    });
-  }
-  return row;
+  const id = crypto.randomUUID();
+  const balanceSetAt = new Date();
+  const [inserted] = await atomic(db, (q) => [
+    q
+      .insert(s.accounts)
+      .values({
+        id,
+        name: a.name,
+        kind: a.kind,
+        currency: a.currency ?? "ARS",
+        openingBalanceCents: fromOther ? 0 : a.balanceCents,
+        balanceSetAt,
+        annualRateBps: a.annualRateBps ?? null,
+        startDate: a.startDate ?? null,
+        termDays: a.termDays ?? null,
+      })
+      .returning(),
+    ...(fromOther
+      ? [
+          // Un instante después, para que la transferencia cuente sobre el saldo recién fijado.
+          q.insert(s.transfers).values({
+            date: a.date ?? a.startDate ?? new Date().toISOString().slice(0, 10),
+            fromAccountId: a.fromAccountId!,
+            toAccountId: id,
+            amountCents: a.balanceCents,
+            note: a.kind === "plazo_fijo" ? `Plazo fijo ${a.name}` : `Apertura de ${a.name}`,
+            createdAt: new Date(balanceSetAt.getTime() + 1),
+          }),
+        ]
+      : []),
+  ]);
+  return (inserted as (typeof s.accounts.$inferSelect)[])[0];
 }
 
 /**
@@ -882,27 +1004,37 @@ export async function collectFixedTerm(
   if (!acc || acc.kind !== "plazo_fijo") return { error: "Plazo fijo no encontrado" } as const;
   if (!c.renew && !c.toAccountId) return { error: "Elegí a qué cuenta va la plata." } as const;
   const diff = c.receivedCents - acc.balanceCents;
-  if (diff !== 0) {
-    await db.insert(s.transactions).values({
-      date: c.date,
-      amountCents: Math.abs(diff),
-      currency: acc.currency,
-      isIncome: diff > 0,
-      category: "Intereses",
-      description: `Intereses ${acc.name}`,
-      accountId: id,
-      paymentMethod: "transferencia",
-    });
-  }
-  if (c.renew) {
-    await db
-      .update(s.accounts)
-      .set({ startDate: c.date, termDays: c.renew.termDays, annualRateBps: c.renew.annualRateBps, updatedAt: new Date() })
-      .where(eq(s.accounts.id, id));
-    return { ok: true, interestCents: diff } as const;
-  }
-  await db.insert(s.transfers).values({ date: c.date, fromAccountId: id, toAccountId: c.toAccountId!, amountCents: c.receivedCents, note: `Cobro ${acc.name}` });
-  await db.update(s.accounts).set({ archived: true, updatedAt: new Date() }).where(eq(s.accounts.id, id));
+  await atomic(db, (q) => {
+    const queries: Query[] = [];
+    if (diff !== 0) {
+      queries.push(
+        q.insert(s.transactions).values({
+          date: c.date,
+          amountCents: Math.abs(diff),
+          currency: acc.currency,
+          isIncome: diff > 0,
+          category: "Intereses",
+          description: `Intereses ${acc.name}`,
+          accountId: id,
+          paymentMethod: "transferencia",
+        }),
+      );
+    }
+    if (c.renew) {
+      queries.push(
+        q
+          .update(s.accounts)
+          .set({ startDate: c.date, termDays: c.renew.termDays, annualRateBps: c.renew.annualRateBps, updatedAt: new Date() })
+          .where(eq(s.accounts.id, id)),
+      );
+    } else {
+      queries.push(
+        q.insert(s.transfers).values({ date: c.date, fromAccountId: id, toAccountId: c.toAccountId!, amountCents: c.receivedCents, note: `Cobro ${acc.name}` }),
+        q.update(s.accounts).set({ archived: true, updatedAt: new Date() }).where(eq(s.accounts.id, id)),
+      );
+    }
+    return queries;
+  });
   return { ok: true, interestCents: diff } as const;
 }
 
@@ -935,9 +1067,11 @@ export async function updateTransfer(db: Db, id: string, t: TransferInput) {
 
 export async function deleteTransfer(db: Db, id: string) {
   // Si era el pago de un resumen, sus cuotas vuelven a quedar impagas.
-  await db.update(s.installments).set({ paid: false, paidTransferId: null }).where(eq(s.installments.paidTransferId, id));
-  const [row] = await db.delete(s.transfers).where(eq(s.transfers.id, id)).returning({ id: s.transfers.id });
-  return row ?? null;
+  const [, deleted] = await atomic(db, (q) => [
+    q.update(s.installments).set({ paid: false, paidTransferId: null }).where(eq(s.installments.paidTransferId, id)),
+    q.delete(s.transfers).where(eq(s.transfers.id, id)).returning({ id: s.transfers.id }),
+  ]);
+  return (deleted as { id: string }[])[0] ?? null;
 }
 
 export async function listTransfers(db: Db, month: YearMonth) {

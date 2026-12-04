@@ -1,7 +1,7 @@
 export const PROVIDER_NAME: Record<string, string> = {
   EDES: "EDES (luz)",
   CAMUZZI: "Camuzzi (gas)",
-  BVC: "BVC (agua)",
+  BVC: "BVC (internet)",
   PERSONAL: "Personal",
   OTRO: "Otro",
 };

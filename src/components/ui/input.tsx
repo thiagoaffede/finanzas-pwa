@@ -5,7 +5,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return (
     <input
       className={cn(
-        "h-10 w-full min-w-0 rounded-xl border border-border/80 bg-white/70 px-3 text-sm text-ink placeholder:text-ink-3 focus:border-ink/30 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink/[0.06]",
+        "h-10 w-full min-w-0 rounded-xl border border-border/80 bg-glass/70 px-3 text-sm text-ink placeholder:text-ink-3 focus:border-ink/30 focus:bg-glass focus:outline-none focus:ring-4 focus:ring-ink/[0.06]",
         className,
       )}
       {...props}
@@ -17,7 +17,7 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
   return (
     <select
       className={cn(
-        "h-10 w-full min-w-0 rounded-xl border border-border/80 bg-white/70 px-3 text-sm text-ink focus:border-ink/30 focus:bg-white focus:outline-none focus:ring-4 focus:ring-ink/[0.06]",
+        "h-10 w-full min-w-0 rounded-xl border border-border/80 bg-glass/70 px-3 text-sm text-ink focus:border-ink/30 focus:bg-glass focus:outline-none focus:ring-4 focus:ring-ink/[0.06]",
         className,
       )}
       {...props}

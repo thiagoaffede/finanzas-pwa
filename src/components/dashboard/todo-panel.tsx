@@ -13,8 +13,8 @@ const ALERT_DOT = { bad: "bg-bad", warn: "bg-warn", accent: "bg-accent", good: "
 /** Fila tipo "todo": pastilla de vidrio con el punto de color, el texto y el monto. */
 function Row({ href, children, highlight }: { href?: string; children: React.ReactNode; highlight?: boolean }) {
   const cls = cn(
-    "flex min-h-12 items-center gap-3 rounded-2xl border border-white/80 bg-white/55 px-3.5 py-2.5 text-sm shadow-[0_1px_2px_rgba(30,52,84,0.05)] transition-colors",
-    href && "hover:bg-white/85 active:bg-white",
+    "flex min-h-12 items-center gap-3 rounded-2xl border border-glass/80 bg-glass/55 px-3.5 py-2.5 text-sm shadow-[0_1px_2px_rgba(30,52,84,0.05)] transition-colors",
+    href && "hover:bg-glass/85 active:bg-glass",
     highlight && "stripes",
   );
   return href ? (

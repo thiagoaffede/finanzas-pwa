@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Stat } from "@/components/ui/stat";
 import { RollingNumber } from "@/components/ui/rolling-number";
+import { LargeTitle } from "@/components/ui/page-header";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
@@ -179,7 +180,7 @@ export default async function DashboardPage() {
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 lg:panel">
           <div className="order-0 px-1 lg:order-none">
             <p className="text-xs text-ink-3">{todayTitle(ctx.today)}</p>
-            <h1 className="text-[26px] font-semibold leading-tight tracking-tight">Tu día</h1>
+            <LargeTitle>Tu día</LargeTitle>
           </div>
           <ClockCard className="order-1 lg:order-none" />
           <MonthCalendar className="order-4 lg:order-none" today={ctx.today} days={calendar} />

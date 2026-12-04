@@ -2,7 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { SwipeRow } from "@/components/ui/swipe-row";
+import { IconTile } from "@/components/ui/grouped-list";
+import { categoryStyle, TRANSFER_STYLE } from "@/lib/ui/category-style";
+import { toast } from "@/lib/ui/toast";
 import { shrinkImage } from "./document-upload";
 import { TransferDialog } from "./transfer-dialog";
 import { Dialog } from "@/components/ui/dialog";
@@ -89,7 +93,19 @@ export function MovementsView({
 
   async function markReimbursed(id: string, cents: number) {
     const r = await send(`/api/transactions/${id}`, "PATCH", { reimbursedCents: cents });
-    if (r.ok) router.refresh();
+    if (r.ok) {
+      toast("Marcado como devuelto");
+      router.refresh();
+    } else toast(r.error, "bad");
+  }
+
+  async function removeTx(tx: TxView) {
+    const r = await deleteTransaction(tx);
+    if (r === null) return;
+    if (r.ok) {
+      toast("Movimiento borrado");
+      router.refresh();
+    } else toast(r.error, "bad");
   }
 
   return (
@@ -118,62 +134,86 @@ export function MovementsView({
           {items.length === 0 ? (
             <p className="text-sm text-ink-3">{filters ? "No hay movimientos con esos filtros." : "Todavía no cargaste movimientos este mes."}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="-mx-2">
               {items.map((it) => {
                 if (it.kind === "transfer") {
                   const t = it.t;
                   return (
                     <li key={`tr-${t.id}`}>
-                      <button
-                        type="button"
-                        disabled={!canSave}
-                        onClick={() => setEditingTransfer(t)}
-                        className="flex w-full items-center gap-3 py-2.5 text-left text-sm disabled:cursor-default"
-                      >
-                        <span className="num w-10 shrink-0 text-xs text-ink-3">{fmtDate(t.date)}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate">
-                            <ArrowRightLeft className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-ink-3" />
-                            {accountName.get(t.fromAccountId) ?? "Cuenta"} → {accountName.get(t.toAccountId) ?? "Cuenta"}
-                          </p>
-                          <p className="text-[11px] text-ink-3">Transferencia{t.note ? ` · ${t.note}` : ""}</p>
-                        </div>
-                        <span className="num shrink-0 font-medium text-ink-2">
-                          {(accountCur.get(t.fromAccountId) === "USD" ? formatUSD : formatARS)(t.amountCents)}
-                          {t.toAmountCents ? ` → ${(accountCur.get(t.toAccountId) === "USD" ? formatUSD : formatARS)(t.toAmountCents)}` : ""}
-                        </span>
-                        {canSave && <Pencil className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-label="Editar" />}
-                      </button>
+                      <SwipeRow id={`tr-${t.id}`} className="rounded-xl" actions={canSave ? [{ label: "Editar", icon: Pencil, tone: "accent", onAction: () => setEditingTransfer(t) }] : []}>
+                        <button
+                          type="button"
+                          disabled={!canSave}
+                          onClick={() => setEditingTransfer(t)}
+                          className="flex w-full items-center gap-3 rounded-xl px-2 text-left text-sm transition-colors active:bg-ink/[0.05] disabled:cursor-default"
+                        >
+                          <IconTile icon={TRANSFER_STYLE.icon} tint={TRANSFER_STYLE.tint} />
+                          <div className="flex min-w-0 flex-1 items-center gap-3 border-t border-border/80 py-2.5 [li:first-child_&]:border-t-0">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate">
+                                {accountName.get(t.fromAccountId) ?? "Cuenta"} → {accountName.get(t.toAccountId) ?? "Cuenta"}
+                              </p>
+                              <p className="text-[11px] text-ink-3">
+                                <span className="num">{fmtDate(t.date)}</span> · Transferencia{t.note ? ` · ${t.note}` : ""}
+                              </p>
+                            </div>
+                            <span className="num shrink-0 font-medium text-ink-2">
+                              {(accountCur.get(t.fromAccountId) === "USD" ? formatUSD : formatARS)(t.amountCents)}
+                              {t.toAmountCents ? ` → ${(accountCur.get(t.toAccountId) === "USD" ? formatUSD : formatARS)(t.toAmountCents)}` : ""}
+                            </span>
+                            {canSave && <ChevronRight className="h-4 w-4 shrink-0 text-ink-3/70" aria-hidden />}
+                          </div>
+                        </button>
+                      </SwipeRow>
                     </li>
                   );
                 }
                 const r = it.r;
+                const style = categoryStyle(r.category, r.isIncome);
+                const editable = canSave && !r.local;
                 return (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    disabled={!canSave || r.local}
-                    onClick={() => setEditing(r)}
-                    className="flex w-full items-center gap-3 py-2.5 text-left text-sm disabled:cursor-default"
-                  >
-                    <span className="num w-10 shrink-0 text-xs text-ink-3">{fmtDate(r.date)}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate">{r.description}</p>
-                      <p className="text-[11px] text-ink-3">
-                        {r.isIncome ? (r.salaryPeriod ? "Sueldo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
-                        {r.installments > 1 ? ` ${r.installments}x` : ""}
-                        {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
-                        {r.local && " · pendiente de sincronizar"}
-                        {"documentId" in r && r.documentId && <Paperclip className="ml-1 inline h-3 w-3 align-[-1px]" aria-label="Con ticket" />}
-                      </p>
-                    </div>
-                    <span className={`num shrink-0 font-medium ${r.isIncome ? "text-good" : ""}`}>
-                      {r.isIncome ? "+" : "−"}
-                      {formatARS(r.amountCents)}
-                    </span>
-                    {canSave && !r.local && <Pencil className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-label="Editar" />}
-                  </button>
-                </li>
+                  <li key={r.id}>
+                    <SwipeRow
+                      id={r.id}
+                      className="rounded-xl"
+                      actions={
+                        editable && "documentId" in r
+                          ? [
+                              { label: "Editar", icon: Pencil, tone: "accent", onAction: () => setEditing(r) },
+                              { label: "Borrar", icon: Trash2, tone: "bad", onAction: () => removeTx(r) },
+                            ]
+                          : []
+                      }
+                    >
+                      <button
+                        type="button"
+                        disabled={!editable}
+                        onClick={() => setEditing(r)}
+                        className="flex w-full items-center gap-3 rounded-xl px-2 text-left text-sm transition-colors active:bg-ink/[0.05] disabled:cursor-default"
+                      >
+                        <IconTile icon={style.icon} tint={style.tint} />
+                        <div className="flex min-w-0 flex-1 items-center gap-3 border-t border-border/80 py-2.5 [li:first-child_&]:border-t-0">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate">{r.description}</p>
+                            <p className="text-[11px] text-ink-3">
+                              <span className="num">{fmtDate(r.date)}</span>
+                              {" · "}
+                              {r.isIncome ? (r.salaryPeriod ? "Sueldo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
+                              {r.installments > 1 ? ` ${r.installments}x` : ""}
+                              {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
+                              {r.local && " · pendiente de sincronizar"}
+                              {"documentId" in r && r.documentId && <Paperclip className="ml-1 inline h-3 w-3 align-[-1px]" aria-label="Con ticket" />}
+                            </p>
+                          </div>
+                          <span className={`num shrink-0 font-medium ${r.isIncome ? "text-good" : ""}`}>
+                            {r.isIncome ? "+" : "−"}
+                            {formatARS(r.amountCents)}
+                          </span>
+                          {editable && <ChevronRight className="h-4 w-4 shrink-0 text-ink-3/70" aria-hidden />}
+                        </div>
+                      </button>
+                    </SwipeRow>
+                  </li>
                 );
               })}
             </ul>
@@ -218,6 +258,13 @@ export function MovementsView({
   );
 }
 
+/** Borra un movimiento después de confirmar. `null` si te arrepentiste. */
+async function deleteTransaction(tx: TxView) {
+  const extra = tx.billId ? " La boleta vuelve a quedar como pendiente." : tx.installments > 1 ? " También se borran sus cuotas." : "";
+  if (!window.confirm(`¿Borrar "${tx.description}"?${extra}`)) return null;
+  return send(`/api/transactions/${tx.id}`, "DELETE");
+}
+
 /** Editar o borrar un movimiento ya cargado. */
 function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; onClose: () => void }) {
   const router = useRouter();
@@ -241,17 +288,18 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
     });
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    toast("Cambios guardados");
     onClose();
     router.refresh();
   }
 
   async function remove() {
-    const extra = tx.billId ? " La boleta vuelve a quedar como pendiente." : tx.installments > 1 ? " También se borran sus cuotas." : "";
-    if (!window.confirm(`¿Borrar "${tx.description}"?${extra}`)) return;
     setBusy(true);
-    const r = await send(`/api/transactions/${tx.id}`, "DELETE");
+    const r = await deleteTransaction(tx);
     setBusy(false);
+    if (r === null) return;
     if (!r.ok) return setError(r.error);
+    toast("Movimiento borrado");
     onClose();
     router.refresh();
   }

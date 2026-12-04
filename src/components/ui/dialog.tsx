@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "./button";
@@ -22,7 +30,15 @@ const DISMISS_VELOCITY = 0.55;
  * abajo (desde la rayita o desde arriba del todo del contenido); en pantallas grandes, centrada.
  * Se monta en <body> para que ninguna tarjeta la recorte.
  */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   const [closing, setClosing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -53,7 +69,9 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         if (root.isConnected) return;
         ghost.style.pointerEvents = "none";
         ghost.setAttribute("aria-hidden", "true");
-        ghost.querySelectorAll("[data-state]").forEach((el) => el.setAttribute("data-state", "closing"));
+        ghost
+          .querySelectorAll("[data-state]")
+          .forEach((el) => el.setAttribute("data-state", "closing"));
         document.body.appendChild(ghost);
         window.setTimeout(() => ghost.remove(), 300);
       });
@@ -85,11 +103,17 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 
     const isSheet = () => window.matchMedia("(max-width: 639px)").matches;
     const setOffset = (px: number, animate: boolean) => {
-      sheet.style.transition = animate ? "transform 0.5s var(--ease-spring)" : "none";
+      sheet.style.transition = animate
+        ? "transform 0.5s var(--ease-spring)"
+        : "none";
       sheet.style.transform = px ? `translateY(${px}px)` : "";
       if (backdropRef.current) {
-        backdropRef.current.style.transition = animate ? "opacity 0.3s ease" : "none";
-        backdropRef.current.style.opacity = px ? String(Math.max(0, 1 - px / sheet.offsetHeight)) : "";
+        backdropRef.current.style.transition = animate
+          ? "opacity 0.3s ease"
+          : "none";
+        backdropRef.current.style.opacity = px
+          ? String(Math.max(0, 1 - px / sheet.offsetHeight))
+          : "";
       }
     };
 
@@ -107,7 +131,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       const dy = y - startY;
       if (!dragging) {
         // Desde el contenido solo si está arriba de todo (si no, es un scroll normal).
-        if (dy > 6 && (fromHandle || (startScroll <= 0 && sheet.scrollTop <= 0))) {
+        if (
+          dy > 6 &&
+          (fromHandle || (startScroll <= 0 && sheet.scrollTop <= 0))
+        ) {
           dragging = true;
           startY = y;
         } else return;
@@ -124,9 +151,15 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       dragging = false;
       const first = samples[0];
       const last = samples[samples.length - 1];
-      const velocity = last && first && last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+      const velocity =
+        last && first && last.t > first.t
+          ? (last.y - first.y) / (last.t - first.t)
+          : 0;
       const offset = last ? last.y - startY : 0;
-      if (offset > sheet.offsetHeight * DISMISS_FRACTION || (velocity > DISMISS_VELOCITY && offset > 20)) {
+      if (
+        offset > sheet.offsetHeight * DISMISS_FRACTION ||
+        (velocity > DISMISS_VELOCITY && offset > 20)
+      ) {
         haptic();
         sheet.style.transition = "";
         if (backdropRef.current) backdropRef.current.style.transition = "";
@@ -149,8 +182,17 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   const state = closing ? "closing" : "open";
   return createPortal(
     <CloseContext.Provider value={close}>
-      <div ref={rootRef} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" onClick={close}>
-        <div ref={backdropRef} aria-hidden data-state={state} className="sheet-backdrop absolute inset-0 bg-[#111a2c]/25 backdrop-blur-[2px]" />
+      <div
+        ref={rootRef}
+        className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+        onClick={close}
+      >
+        <div
+          ref={backdropRef}
+          aria-hidden
+          data-state={state}
+          className="sheet-backdrop absolute inset-0 bg-[#111a2c]/25 backdrop-blur-[2px]"
+        />
         <div
           ref={sheetRef}
           role="dialog"
@@ -160,11 +202,23 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           className="sheet relative max-h-[90dvh] w-full min-w-0 max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[28px] border border-glass/80 bg-surface p-5 pt-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(30,52,84,0.35)] sm:rounded-card sm:pt-5"
           onClick={(e) => e.stopPropagation()}
         >
-          <div data-sheet-handle className="sticky top-0 z-10 -mx-5 mb-1 bg-surface/95 px-5 pt-2.5 backdrop-blur-sm sm:static sm:mx-0 sm:mb-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:backdrop-blur-none">
-            <div aria-hidden className="mx-auto mb-2 h-[5px] w-9 rounded-full bg-ink/20 sm:hidden" />
+          <div
+            data-sheet-handle
+            className="sticky top-0 z-10 -mx-5 mb-1 bg-surface/95 px-5 pt-2.5 backdrop-blur-sm sm:static sm:mx-0 sm:mb-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:backdrop-blur-none"
+          >
+            <div
+              aria-hidden
+              className="mx-auto mb-2 h-[5px] w-9 rounded-full bg-ink/20 sm:hidden"
+            />
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
-              <Button variant="ghost" size="icon" aria-label="Cerrar" onClick={close} className="h-8 w-8 rounded-full bg-ink/[0.06] text-ink-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Cerrar"
+                onClick={close}
+                className="h-8 w-8 rounded-full bg-ink/[0.06] text-ink-2"
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>

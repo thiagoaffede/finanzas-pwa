@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, FileText, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { Check, FileText, Pencil, Plus, Repeat, Trash2, Undo2 } from "lucide-react";
+import { SwipeRow } from "@/components/ui/swipe-row";
+import { toast } from "@/lib/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,8 +63,10 @@ export function BillsList({
     setBusy(b.id);
     const r = await send(`/api/bills/${b.id}`, "PATCH", { paid: false });
     setBusy(null);
-    if (r.ok) router.refresh();
-    else setError(r.error);
+    if (r.ok) {
+      toast("Vuelve a quedar pendiente", "info");
+      router.refresh();
+    } else setError(r.error);
   }
 
   if (bills.length === 0) return <p className="text-sm text-ink-3">No hay vencimientos. Subí una boleta o agregá uno a mano.</p>;
@@ -112,40 +116,56 @@ export function BillsList({
         {shown.map((b) => {
           const bucket = classifyDue(b.dueDate, today, b.paid);
           return (
-            <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm">
-              <div className="min-w-0 flex-1 basis-40">
-                <p className="flex items-center gap-1.5 font-medium">
-                  {b.label}
-                  {b.recurring && <Repeat className="h-3 w-3 text-ink-3" aria-label="Se repite todos los meses" />}
-                </p>
-                <p className="text-[11px] text-ink-3">
-                  {monthLabel(b.period)} · vence {dateLabel(b.dueDate)}
-                </p>
-                {anomalies[b.id] && <p className="mt-1 text-[11px] text-warn">{anomalies[b.id]}</p>}
-              </div>
-              <Badge tone={TONE[bucket]}>{DUE_BUCKET_LABEL[bucket]}</Badge>
-              <span className="num w-24 text-right font-medium">{formatARS(b.amountCents)}</span>
-              {b.documentId && (
-                <a href={`/api/documents/${b.documentId}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-accent hover:underline" title="Ver el original">
-                  <FileText className="h-3.5 w-3.5" /> Original
-                </a>
-              )}
-              {canSave && (
-                <span className="flex items-center gap-1">
-                  {b.paid ? (
-                    <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => unpay(b)}>
-                      Desmarcar
-                    </Button>
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => setPaying(b)}>
-                      <Check className="h-3.5 w-3.5" /> Pagar
-                    </Button>
+            <li key={b.id}>
+              <SwipeRow
+                id={`bill-${b.id}`}
+                actions={
+                  canSave
+                    ? [
+                        b.paid
+                          ? { label: "Desmarcar", icon: Undo2, tone: "neutral" as const, onAction: () => unpay(b) }
+                          : { label: "Pagar", icon: Check, tone: "good" as const, onAction: () => setPaying(b) },
+                        { label: "Editar", icon: Pencil, tone: "accent" as const, onAction: () => setEditing(b) },
+                      ]
+                    : []
+                }
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="flex items-center gap-1.5 font-medium">
+                      {b.label}
+                      {b.recurring && <Repeat className="h-3 w-3 text-ink-3" aria-label="Se repite todos los meses" />}
+                    </p>
+                    <p className="text-[11px] text-ink-3">
+                      {monthLabel(b.period)} · vence {dateLabel(b.dueDate)}
+                    </p>
+                    {anomalies[b.id] && <p className="mt-1 text-[11px] text-warn">{anomalies[b.id]}</p>}
+                  </div>
+                  <Badge tone={TONE[bucket]}>{DUE_BUCKET_LABEL[bucket]}</Badge>
+                  <span className="num w-24 text-right font-medium">{formatARS(b.amountCents)}</span>
+                  {b.documentId && (
+                    <a href={`/api/documents/${b.documentId}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-accent hover:underline" title="Ver el original">
+                      <FileText className="h-3.5 w-3.5" /> Original
+                    </a>
                   )}
-                  <Button variant="ghost" size="sm" aria-label={`Editar ${b.label}`} onClick={() => setEditing(b)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                </span>
-              )}
+                  {canSave && (
+                    <span className="flex items-center gap-1">
+                      {b.paid ? (
+                        <Button variant="ghost" size="sm" disabled={busy === b.id} onClick={() => unpay(b)}>
+                          Desmarcar
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" onClick={() => setPaying(b)}>
+                          <Check className="h-3.5 w-3.5" /> Pagar
+                        </Button>
+                      )}
+                      <Button variant="ghost" size="sm" aria-label={`Editar ${b.label}`} onClick={() => setEditing(b)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
+                  )}
+                </div>
+              </SwipeRow>
             </li>
           );
         })}
@@ -173,6 +193,7 @@ function PayBill({ bill, accounts, today, onClose }: { bill: BillView; accounts:
     const r = await send(`/api/bills/${bill.id}`, "PATCH", { paid: true, amountCents: amount, accountId: accountId || null, date });
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    toast(`${bill.label}: pagada`);
     onClose();
     router.refresh();
   }

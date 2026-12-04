@@ -19,7 +19,7 @@ import { MonthCalendar } from "@/components/dashboard/month-calendar";
 import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
-import { buildDashboard, dueItems, moneyPlan } from "@/lib/dashboard";
+import { buildDashboard, cashflowSummary, dueItems, moneyPlan } from "@/lib/dashboard";
 import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -74,6 +74,7 @@ export default async function DashboardPage() {
   const today = todayAR();
   const ctx = await loadFinanceContext(today);
   const d = buildDashboard(ctx);
+  const flow = cashflowSummary(ctx, d.cashflow);
   const study = await loadStudySlice(ctx.today, ctx.demo);
   const plan = ctx.netIncomeCents > 0 ? moneyPlan(ctx).plan : null;
   const planTip = plan?.tips.find((t) => t.tone !== "good") ?? null;
@@ -372,20 +373,36 @@ export default async function DashboardPage() {
           <div>
             <CardTitle>Flujo de caja, próximos 6 meses</CardTitle>
             <CardDescription>
-              Saldo mínimo proyectado: {formatARS(d.cashflow.minClosingCents)}
+              Arranca con lo que tenés hoy en tus cuentas ({formatARS(flow.opening)}) y suma lo que va a entrar y salir cada mes. Tocá un mes para ver el detalle.
             </CardDescription>
           </div>
           <TrendingUp className="h-4 w-4 text-ink-3" />
         </CardHeader>
         <CashflowChart
-          data={d.cashflow.months.map((m) => ({
+          data={flow.months.map((m) => ({
             month: m.month,
             ingresos: m.incomeCents,
-            egresos: m.outflowCents,
-            saldo: m.closingCents,
+            gastos: m.spendCents,
+            objetivos: m.goalCents,
+            cuentas: m.cashCents,
+            total: m.totalCents,
             bottleneck: m.bottleneck,
           }))}
         />
+        {flow.months.length > 0 && (
+          <div className="mt-3 grid gap-2 text-xs text-ink-3 sm:grid-cols-3">
+            <p>
+              Te sobra por mes, en promedio:{" "}
+              <span className="num font-medium text-ink">{formatARS(Math.round(flow.months.slice(1).reduce((s, m) => s + m.surplusCents, 0) / Math.max(1, flow.months.length - 1)))}</span>
+            </p>
+            <p>
+              En tus cuentas, lo más bajo: <span className={`num font-medium ${d.cashflow.minClosingCents < 0 ? "text-bad" : "text-ink"}`}>{formatARS(d.cashflow.minClosingCents)}</span>
+            </p>
+            <p>
+              Ahorrado hoy (objetivos y plazos fijos): <span className="num font-medium text-ink">{formatARS(flow.months[0].savedCents - flow.months[0].goalCents)}</span>
+            </p>
+          </div>
+        )}
       </Card>
 
       <Link

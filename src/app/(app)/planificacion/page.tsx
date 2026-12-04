@@ -8,7 +8,7 @@ import { GoalEditor, NewGoalForm } from "@/components/forms/goals-manager";
 import { GoalContributions } from "@/components/forms/goal-contributions";
 import { monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
-import { buildCashflowInput, buildDashboard } from "@/lib/dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary } from "@/lib/dashboard";
 import { availableBalance, loadFinanceContext, type FinanceContext } from "@/lib/data/context";
 import { addMonths, formatARS, formatPct, formatUSD, planGoal, priceVsInflation, todayAR } from "@/lib/finance";
 import { getUsdRate, usdToArs } from "@/lib/market/usd-rate";
@@ -51,6 +51,7 @@ function priceRows(ctx: FinanceContext) {
 export default async function PlanificacionPage() {
   const ctx = await loadFinanceContext(todayAR());
   const d = buildDashboard(ctx);
+  const flow = cashflowSummary(ctx, d.cashflow);
   const margin = d.safe.availableMonthCents + d.safe.goalContributionsCents;
   const base = buildCashflowInput(ctx);
   const prices = priceRows(ctx);
@@ -148,12 +149,13 @@ export default async function PlanificacionPage() {
                 <th className="py-1 text-right font-normal">Cuotas</th>
                 <th className="py-1 text-right font-normal">Servicios y gastos</th>
                 <th className="py-1 text-right font-normal">Objetivos</th>
-                <th className="py-1 text-right font-normal">Saldo</th>
+                <th className="py-1 text-right font-normal">En cuentas</th>
+                <th className="py-1 text-right font-normal">Con ahorros</th>
                 <th className="py-1 pl-3 font-normal" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {d.cashflow.months.map((r) => (
+              {d.cashflow.months.map((r, i) => (
                 <tr key={r.month}>
                   <td className="py-2">{ml(r.month)}</td>
                   <td className="num py-2 text-right">{formatARS(r.incomeCents)}</td>
@@ -162,6 +164,7 @@ export default async function PlanificacionPage() {
                   <td className="num py-2 text-right">{formatARS((r.byKind.bill ?? 0) + (r.byKind.expense ?? 0))}</td>
                   <td className="num py-2 text-right">{formatARS(r.byKind.goal ?? 0)}</td>
                   <td className={`num py-2 text-right font-medium ${r.closingCents < 0 ? "text-bad" : ""}`}>{formatARS(r.closingCents)}</td>
+                  <td className="num py-2 text-right text-ink-2">{formatARS(flow.months[i]?.totalCents ?? r.closingCents)}</td>
                   <td className="py-2 pl-3">{r.bottleneck && <Badge tone="bad" title={r.reasons.join(" · ")}>Ajustado</Badge>}</td>
                 </tr>
               ))}

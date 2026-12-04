@@ -55,7 +55,7 @@ export default async function MovimientosPage() {
           <CardHeader>
             <div>
               <CardTitle>Servicios</CardTitle>
-              <CardDescription>Boletas y gastos fijos impagos, y los de este mes.</CardDescription>
+              <CardDescription>Boletas y gastos fijos, separados por el mes en que vencen.</CardDescription>
             </div>
           </CardHeader>
           <BillsList bills={ctx.bills} today={ctx.today} anomalies={anomalies} canSave={!ctx.demo} accounts={pesoAccounts} />

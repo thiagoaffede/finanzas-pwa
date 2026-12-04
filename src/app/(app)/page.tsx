@@ -300,7 +300,7 @@ export default async function DashboardPage() {
                   value={formatARS(s.obligationsCents)}
                   hint={
                     d.basis === "saldo"
-                      ? "impagos hasta el cobro"
+                      ? "impagos de este mes"
                       : `${formatARS(s.pendingObligationsCents)} por pagar`
                   }
                 />
@@ -315,6 +315,18 @@ export default async function DashboardPage() {
                 />
               </div>
             </>
+          )}
+          {d.basis === "saldo" && s.upcoming && s.upcoming.length > 0 && (
+            <p className="mt-4 text-xs text-ink-3">
+              Ojo: antes del cobro también vence{s.upcoming.length > 1 ? "n" : ""}{" "}
+              {s.upcoming.map((o, i) => (
+                <span key={`${o.label}${o.dueDate}`}>
+                  {i > 0 && (i === s.upcoming!.length - 1 ? " y " : ", ")}
+                  {o.label} (<span className="num">{formatARS(o.amountCents)}</span>, {dateLabel(o.dueDate).slice(0, 5)})
+                </span>
+              ))}
+              . No lo resto porque es del mes que viene.
+            </p>
           )}
           {d.nextIncome && (
             <p className="mt-4 rounded-xl bg-surface-muted px-3 py-2 text-xs text-ink-2">

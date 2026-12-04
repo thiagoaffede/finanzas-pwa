@@ -5,9 +5,16 @@ import { formatARS } from "@/lib/finance/money";
 
 export interface CashflowPoint {
   month: string;
+  /** Lo que entra (sueldo, aguinaldo…). */
   ingresos: number;
-  egresos: number;
-  saldo: number;
+  /** Lo que gastás, sin los aportes a objetivos. */
+  gastos: number;
+  /** Lo que separás para objetivos. */
+  objetivos: number;
+  /** Plata en tus cuentas a fin de mes. */
+  cuentas: number;
+  /** Cuentas + lo ahorrado (si se conoce). */
+  total?: number;
   bottleneck: boolean;
 }
 
@@ -16,22 +23,37 @@ const label = (ym: string) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(2, 
 const compact = (cents: number) =>
   new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 }).format(cents / 100);
 
-function TooltipBox({ active, payload, label: l }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) {
-  if (!active || !payload?.length) return null;
+function Row({ name, value, color, strong }: { name: string; value: number; color?: string; strong?: boolean }) {
   return (
-    <div className="rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-sm">
+    <p className={`flex items-center gap-2 ${strong ? "text-ink" : "text-ink-2"}`}>
+      <span className="inline-block h-2 w-2 rounded-full" style={{ background: color ?? "transparent" }} />
+      <span className="flex-1">{name}</span>
+      <span className={`num ${strong ? "font-semibold" : "font-medium text-ink"}`}>{formatARS(value)}</span>
+    </p>
+  );
+}
+
+function TooltipBox({ active, payload, label: l }: { active?: boolean; payload?: { payload: CashflowPoint }[]; label?: string }) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p) return null;
+  return (
+    <div className="min-w-56 space-y-0.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-sm">
       <p className="mb-1 font-medium text-ink">{l ? label(l) : ""}</p>
-      {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-2 text-ink-2">
-          <span className="inline-block h-2 w-2 rounded-full" style={{ background: p.color }} />
-          {p.name}: <span className="num font-medium text-ink">{formatARS(p.value)}</span>
-        </p>
-      ))}
+      <Row name="Entra" value={p.ingresos} color="var(--color-series-1)" />
+      <Row name="Gastás" value={p.gastos} color="var(--color-series-2)" />
+      <Row name="Te sobra" value={p.ingresos - p.gastos} strong />
+      {p.objetivos > 0 && <Row name="Separás para objetivos" value={p.objetivos} />}
+      <div className="my-1 border-t border-border" />
+      <Row name="En tus cuentas" value={p.cuentas} color="var(--color-ink)" />
+      {p.total !== undefined && <Row name="Con lo ahorrado" value={p.total} color="var(--color-series-3)" strong />}
     </div>
   );
 }
 
-/** Ingresos vs egresos por mes (barras) y saldo proyectado (línea). Una sola escala en pesos. */
+/**
+ * Por mes: lo que entra y lo que gastás (barras), la plata que te queda en las cuentas y el total
+ * sumando lo ahorrado en objetivos y plazos fijos (líneas). Una sola escala en pesos.
+ */
 export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; height?: number }) {
   return (
     <div style={{ height }} className="w-full">
@@ -42,12 +64,12 @@ export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; h
           <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} width={44} />
           <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--color-surface-muted)" }} />
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
-          <Bar dataKey="ingresos" name="Ingresos" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="egresos" name="Egresos" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Line dataKey="saldo" name="Saldo al cierre" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
+          <Bar dataKey="ingresos" name="Entra" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="gastos" name="Gastás" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Line dataKey="cuentas" name="En tus cuentas" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
+          {data.some((d) => d.total !== undefined) && <Line dataKey="total" name="Con lo ahorrado" stroke="var(--color-series-3)" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
 }
-

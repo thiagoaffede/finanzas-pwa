@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadDemo, type FinanceContext } from "@/lib/data/context";
-import { buildCashflowInput, buildDashboard, nextIncome } from "./dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome } from "./dashboard";
 import { projectCashflow } from "@/lib/finance";
 
 /** Caso real: entró a trabajar el 18/11, cobra el 3.er día hábil. */
@@ -104,5 +104,43 @@ describe("gastos fijos no mensuales", () => {
     const ctx = { ...c, demo: false, bills: [seguro], billHistory: {}, installments: [], goals: [], rent: null, transactions: [], avgVariableSpendCents: 0 } as FinanceContext;
     const m = projectCashflow(buildCashflowInput(ctx)).months;
     expect(m.filter((x) => (x.byKind.bill ?? 0) > 0).map((x) => x.month)).toEqual(["2027-02"]);
+  });
+});
+
+describe("flujo de caja: cuánto te sobra y lo ahorrado", () => {
+  it("separa gastos de aportes y suma lo ya aportado fuera de tus cuentas", () => {
+    const base = ctxFor("2026-12-10");
+    const contribution = (amountCents: number, toAccountId: string | null) =>
+      ({ id: String(amountCents), goalId: "g", date: "2026-11-30", amountCents, fromAccountId: null, fromAccountName: null, fromAmountCents: null, toAccountId, toAccountName: null, destination: null, note: null }) as FinanceContext["goals"][number]["contributions"][number];
+    const ctx: FinanceContext = {
+      ...base,
+      accounts: [{ id: "banco", name: "Banco", kind: "banco", currency: "ARS", balanceCents: 300_000_00 } as FinanceContext["accounts"][number]],
+      goals: [
+        {
+          id: "g",
+          name: "Viaje",
+          targetCents: 2_000_000_00,
+          // 150.000 guardados en efectivo + 50.000 que quedaron en el banco (ya están en "cuentas").
+          savedCents: 200_000_00,
+          monthlyContributionCents: 100_000_00,
+          targetDate: null,
+          currency: "ARS",
+          contributions: [contribution(150_000_00, null), contribution(50_000_00, "banco")],
+        },
+      ],
+    };
+    const proj = projectCashflow(buildCashflowInput(ctx));
+    const { opening, months } = cashflowSummary(ctx, proj);
+    expect(opening).toBe(300_000_00);
+    const jan = months.find((m) => m.month === "2027-01")!;
+    const janRaw = proj.months.find((m) => m.month === "2027-01")!;
+    expect(jan.goalCents).toBe(100_000_00);
+    expect(jan.spendCents).toBe(janRaw.outflowCents - 100_000_00);
+    expect(jan.surplusCents).toBe(jan.incomeCents - jan.spendCents);
+    expect(jan.cashCents).toBe(janRaw.closingCents);
+    // Ahorrado = efectivo guardado + aportes proyectados de dic (lo que falta) y ene.
+    const goalsUntilJan = months.filter((m) => m.month <= "2027-01").reduce((s, m) => s + m.goalCents, 0);
+    expect(jan.savedCents).toBe(150_000_00 + goalsUntilJan);
+    expect(jan.totalCents).toBe(jan.cashCents + jan.savedCents);
   });
 });

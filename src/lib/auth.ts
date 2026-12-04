@@ -72,6 +72,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/api/cron/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
+    // Imágenes de arranque de iPhone: las pide el sistema al instalar, a veces sin la sesión.
+    pathname === "/splash" ||
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico"

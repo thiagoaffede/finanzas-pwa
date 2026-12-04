@@ -12,6 +12,7 @@ import { formatARS, formatUSD } from "@/lib/finance/money";
 import { todayAR } from "@/lib/finance/dates";
 import { dailyYield, fixedTerm, formatRateBps, parseRatePct, rateInputText } from "@/lib/finance/interest";
 import type { AccountView } from "@/lib/data/repository";
+import { Segmented } from "@/components/ui/segmented";
 
 /** Tipos de cuenta que pueden pagar interés. */
 export const RATE_KINDS = ["banco", "billetera", "reserva", "plazo_fijo"] as const;
@@ -218,25 +219,16 @@ export function CollectDialog({ account: a, accounts, onClose }: { account: Acco
           </p>
         )}
 
-        <div className="flex gap-1 rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Qué hacés con la plata">
-          {(
-            [
-              ["cuenta", "Pasar a una cuenta"],
-              ["renovar", "Renovar"],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={mode === v}
-              onClick={() => setMode(v)}
-              className={`flex-1 rounded-lg px-3 py-1.5 font-medium ${mode === v ? "bg-surface text-ink shadow-sm" : "text-ink-3"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Qué hacés con la plata"
+          size="sm"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "cuenta", label: "Pasar a una cuenta" },
+            { value: "renovar", label: "Renovar" },
+          ]}
+        />
 
         {mode === "cuenta" ? (
           <Field label="¿A qué cuenta va?" hint="El plazo fijo se archiva.">

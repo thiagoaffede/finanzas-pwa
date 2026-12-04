@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatARS } from "@/lib/finance/money";
 import { send } from "@/lib/client-api";
 import { CATEGORIES } from "./quick-expense";
+import { toast } from "@/lib/ui/toast";
 
 type Row = {
   key: number;
@@ -62,7 +63,7 @@ export function ImportStatement({ accounts, canSave }: { accounts: Account[]; ca
     setBusy(false);
     if (!r.ok) return setMessage(r.error);
     setRows(null);
-    setMessage(`Listo: ${r.data.created} ${r.data.created === 1 ? "movimiento cargado" : "movimientos cargados"}${r.data.skipped ? ` (${r.data.skipped} ya estaban)` : ""}.`);
+    toast(`${r.data.created} ${r.data.created === 1 ? "movimiento cargado" : "movimientos cargados"}${r.data.skipped ? ` (${r.data.skipped} ya estaban)` : ""}`);
     router.refresh();
   }
 

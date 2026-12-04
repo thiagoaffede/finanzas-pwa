@@ -14,6 +14,7 @@ import type { StudyTask } from "@/lib/study/types";
 import type { ISODate } from "@/types/finance";
 import { shortDate } from "../format";
 import { TaskDialog, TaskRow, type CourseOpt } from "./tasks";
+import { Segmented } from "@/components/ui/segmented";
 
 const GROUPS = [
   { key: "overdue", label: "Atrasadas", tone: "text-bad", open: true },
@@ -145,26 +146,18 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
                 </option>
               ))}
             </Select>
-            <div className="flex rounded-xl border border-glass/80 bg-glass/40 p-0.5 text-xs" role="radiogroup" aria-label="Para cuándo">
-              {(
-                [
-                  ["hoy", "Hoy"],
-                  ["manana", "Mañana"],
-                  ["", "Sin día"],
-                ] as const
-              ).map(([v, l]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={when === v}
-                  onClick={() => setWhen(v)}
-                  className={`rounded-lg px-2.5 py-1 ${when === v ? "bg-ink text-paper" : "text-ink-2 hover:bg-glass/60"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Para cuándo"
+              size="sm"
+              className="w-52 shrink-0"
+              value={when}
+              onChange={setWhen}
+              options={[
+                { value: "hoy", label: "Hoy" },
+                { value: "manana", label: "Mañana" },
+                { value: "", label: "Sin día" },
+              ]}
+            />
             <Button type="button" variant="ghost" size="sm" onClick={() => setFull(true)}>
               <SlidersHorizontal className="h-3.5 w-3.5" /> Más opciones
             </Button>

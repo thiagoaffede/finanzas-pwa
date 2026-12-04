@@ -14,6 +14,7 @@ import { EVENT_KIND_LABEL, EVENT_KINDS, isAttendable, type EventKind, type ExamR
 import { cn } from "@/lib/utils";
 import type { ISODate } from "@/types/finance";
 import { relativeDays, shortDate } from "./format";
+import { Segmented } from "@/components/ui/segmented";
 
 const KIND_TONE: Record<EventKind, "bad" | "accent" | "warn" | "neutral" | "good"> = {
   examen: "bad",
@@ -85,23 +86,17 @@ export function EventsCard({ events: initial, courses, today, canSave }: { event
       </CardHeader>
 
       {pendingChoice > 0 && (
-        <div className="mb-3 flex gap-1 rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Qué fechas mostrar">
-          {[
-            { id: false, label: "Todas" },
-            { id: true, label: "Solo a las que voy" },
-          ].map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              role="tab"
-              aria-selected={onlyMine === o.id}
-              onClick={() => setOnlyMine(o.id)}
-              className={cn("flex-1 rounded-lg px-3 py-1.5 font-medium", onlyMine === o.id ? "bg-surface text-ink shadow-sm" : "text-ink-3")}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Qué fechas mostrar"
+          size="sm"
+          className="mb-3"
+          value={onlyMine}
+          onChange={setOnlyMine}
+          options={[
+            { value: false, label: "Todas" },
+            { value: true, label: "Solo a las que voy" },
+          ]}
+        />
       )}
       {error && <p className="mb-2 text-xs text-bad">{error}</p>}
 
@@ -312,9 +307,9 @@ function EventEditor({ event, courses, onClose }: { event?: StudyEvent; courses:
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
         </Field>
         {isAttendable({ kind }) && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-[var(--color-good)]" checked={attending} onChange={(e) => setAttending(e.target.checked)} />
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
             Voy (aparece en el tablero, los avisos y el ritmo)
+            <input type="checkbox" role="switch" className="switch" checked={attending} onChange={(e) => setAttending(e.target.checked)} />
           </label>
         )}
         {event && kind === "examen" && (

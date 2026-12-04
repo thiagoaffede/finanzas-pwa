@@ -11,6 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Stat } from "@/components/ui/stat";
+import { RollingNumber } from "@/components/ui/rolling-number";
+import { LargeTitle } from "@/components/ui/page-header";
+import { AppBadge } from "@/components/layout/app-badge";
+import { dueBadgeCount } from "@/lib/alerts";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
@@ -168,6 +172,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       {ctx.demo ? <DemoNotice /> : <SetupNotice ctx={ctx} />}
+      {!ctx.demo && <AppBadge count={dueBadgeCount(due, ctx.today)} />}
 
       {/*
         Dos paneles como en "Planner": a la izquierda el día (reloj, calendario, cómo venís)
@@ -178,7 +183,7 @@ export default async function DashboardPage() {
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 lg:panel">
           <div className="order-0 px-1 lg:order-none">
             <p className="text-xs text-ink-3">{todayTitle(ctx.today)}</p>
-            <h1 className="text-[26px] font-semibold leading-tight tracking-tight">Tu día</h1>
+            <LargeTitle>Tu día</LargeTitle>
           </div>
           <ClockCard className="order-1 lg:order-none" />
           <MonthCalendar className="order-4 lg:order-none" today={ctx.today} days={calendar} />
@@ -266,13 +271,11 @@ export default async function DashboardPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                <p className="num text-5xl font-semibold tracking-tight">
-                  {formatARS(s.perDayCents)}
+                <p className="text-5xl font-semibold tracking-tight">
+                  <RollingNumber cents={s.perDayCents} />
                 </p>
                 <p className="pb-1.5 text-sm text-ink-2">
-                  <span className="num font-medium text-ink">
-                    {formatARS(s.perWeekCents)}
-                  </span>{" "}
+                  <RollingNumber cents={s.perWeekCents} className="font-medium text-ink" />{" "}
                   por semana
                 </p>
               </div>
@@ -286,19 +289,19 @@ export default async function DashboardPage() {
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
-                    value={formatARS(s.netIncomeCents)}
+                    value={<RollingNumber cents={s.netIncomeCents} />}
                     hint="en tus cuentas"
                   />
                 ) : (
                   <Stat
                     label="Ingreso neto"
-                    value={formatARS(s.netIncomeCents)}
+                    value={<RollingNumber cents={s.netIncomeCents} />}
                     hint={INCOME_HINT[d.netIncomeSource]}
                   />
                 )}
                 <Stat
                   label="Vencimientos y cuotas"
-                  value={formatARS(s.obligationsCents)}
+                  value={<RollingNumber cents={s.obligationsCents} />}
                   hint={
                     d.basis === "saldo"
                       ? "impagos de este mes"
@@ -307,11 +310,20 @@ export default async function DashboardPage() {
                 />
                 <Stat
                   label="A objetivos"
-                  value={formatARS(s.goalContributionsCents)}
+                  value={<RollingNumber cents={d.goalContributedCents + s.goalContributionsCents} />}
+                  hint={
+                    d.goalContributedCents > 0
+                      ? s.goalContributionsCents > 0
+                        ? `${formatARS(d.goalContributedCents)} ya separados · faltan ${formatARS(s.goalContributionsCents)}`
+                        : "ya separado este mes"
+                      : s.goalContributionsCents > 0
+                        ? "por separar este mes"
+                        : undefined
+                  }
                 />
                 <Stat
                   label="Te queda"
-                  value={formatARS(s.remainingCents)}
+                  value={<RollingNumber cents={s.remainingCents} />}
                   tone={s.remainingCents < 0 ? "bad" : undefined}
                 />
               </div>

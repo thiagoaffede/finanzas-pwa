@@ -1,3 +1,4 @@
+import type { YearMonth } from "@/types/finance";
 import {
   addMonths,
   calculateSafeFromBalance,
@@ -202,6 +203,69 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
         .map(({ month, sac }) => ({ month, kind: "income" as const, direction: "in" as const, label: "Aguinaldo (SAC)", amountCents: sac!.amountCents })),
     ],
   };
+}
+
+export interface CashflowSummaryMonth {
+  month: YearMonth;
+  /** Lo que entra (sueldo, aguinaldo, plazos fijos que vencen). */
+  incomeCents: number;
+  /** Lo que gastás (alquiler, servicios, cuotas, gastos variables), sin los aportes a objetivos. */
+  spendCents: number;
+  /** Lo que separás para tus objetivos ese mes. */
+  goalCents: number;
+  /** Lo que te sobra: entra menos gastás (antes de separar para objetivos). */
+  surplusCents: number;
+  /** Plata en tus cuentas de uso diario a fin de mes. */
+  cashCents: number;
+  /** Lo ahorrado fuera de esas cuentas: aportes ya hechos, plazos fijos y los aportes proyectados. */
+  savedCents: number;
+  /** Cuentas + ahorros. */
+  totalCents: number;
+  bottleneck: boolean;
+}
+
+/**
+ * El flujo de caja contado como lo piensa una persona: cuánto entra, cuánto gastás, cuánto te sobra,
+ * cuánta plata vas a tener en las cuentas y cuánto llevás ahorrado (lo ya aportado a objetivos
+ * que no está en tus cuentas de uso diario, los plazos fijos y lo que vas a ir separando).
+ */
+export function cashflowSummary(ctx: FinanceContext, proj: ReturnType<typeof projectCashflow>): { opening: number; months: CashflowSummaryMonth[] } {
+  const byId = new Map(ctx.accounts.map((a) => [a.id, a]));
+  // Aportes ya hechos que no quedaron en una cuenta de uso diario (efectivo guardado, FCI, otra cuenta de ahorro).
+  const inAccounts = (c: { toAccountId: string | null }) => {
+    const to = c.toAccountId ? byId.get(c.toAccountId) : null;
+    return Boolean(to && (isSpendableAccount(to) || to.kind === "plazo_fijo"));
+  };
+  const savedOutside = ctx.goals
+    .filter((g) => (g.currency ?? "ARS") === "ARS")
+    .reduce((s, g) => s + g.savedCents - g.contributions.filter(inAccounts).reduce((t, c) => t + c.amountCents, 0), 0);
+  // Plazos fijos en pesos: son ahorro hasta el mes en que vencen (ahí vuelven a la cuenta).
+  const fixedTerms = ctx.accounts
+    .filter((a) => a.kind === "plazo_fijo" && (a.currency ?? "ARS") === "ARS" && a.balanceCents > 0)
+    .map((a) => ({
+      cents: a.balanceCents,
+      until: a.startDate && a.termDays ? monthOf(fixedTerm({ principalCents: a.balanceCents, annualRateBps: a.annualRateBps ?? 0, startDate: a.startDate, termDays: a.termDays }, ctx.today).maturityDate) : null,
+    }));
+  let goalsSoFar = 0;
+  const months = proj.months.map((m) => {
+    const goalCents = m.byKind.goal ?? 0;
+    goalsSoFar += goalCents;
+    const spendCents = m.outflowCents - goalCents;
+    const fixed = fixedTerms.filter((f) => !f.until || m.month < f.until).reduce((s, f) => s + f.cents, 0);
+    const savedCents = Math.max(0, savedOutside) + fixed + goalsSoFar;
+    return {
+      month: m.month,
+      incomeCents: m.incomeCents,
+      spendCents,
+      goalCents,
+      surplusCents: m.incomeCents - spendCents,
+      cashCents: m.closingCents,
+      savedCents,
+      totalCents: m.closingCents + savedCents,
+      bottleneck: m.bottleneck,
+    };
+  });
+  return { opening: proj.months[0]?.openingCents ?? 0, months };
 }
 
 /** "Mi plan": reparto del sueldo, presupuesto sugerido, indicadores y tips con los números reales. */

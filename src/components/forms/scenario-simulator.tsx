@@ -64,7 +64,14 @@ export function ScenarioSimulator({ base, defaultInflation }: { base: CashflowIn
       <div className="mt-4">
         <CashflowChart
           height={240}
-          data={result.scenario.months.map((m) => ({ month: m.month, ingresos: m.incomeCents, egresos: m.outflowCents, saldo: m.closingCents, bottleneck: m.bottleneck }))}
+          data={result.scenario.months.map((m) => ({
+            month: m.month,
+            ingresos: m.incomeCents,
+            gastos: m.outflowCents - (m.byKind.goal ?? 0),
+            objetivos: m.byKind.goal ?? 0,
+            cuentas: m.closingCents,
+            bottleneck: m.bottleneck,
+          }))}
         />
       </div>
     </Card>

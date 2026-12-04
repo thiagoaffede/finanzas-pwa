@@ -15,6 +15,7 @@ import type { ScaleEntry } from "@/lib/finance/commerce-union";
 import type { IndexData } from "@/lib/finance/rent-adjustment";
 import type { IndicesSyncResult } from "@/lib/market/official-indices";
 import type { ScalesSyncResult } from "@/lib/market/faecys-sync";
+import { toast } from "@/lib/ui/toast";
 
 function useSave() {
   const router = useRouter();
@@ -30,6 +31,7 @@ function useSave() {
       return null;
     }
     setMsg({ ok: true, text: okText });
+    toast(okText.replace(/\.$/, ""));
     router.refresh();
     return r.data;
   }

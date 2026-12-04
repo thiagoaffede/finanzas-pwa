@@ -383,6 +383,12 @@ export function buildDashboard(ctx: FinanceContext) {
   const goalContributionsCents = ctx.goals
     .filter((g) => g.savedCents < g.targetCents)
     .reduce((s, g) => s + pendingGoalContribution(g, ctx.month), 0);
+  // Lo que ya separaste este mes desde tus cuentas (ya no está en el saldo: se muestra, no se resta otra vez).
+  const goalContributedCents = ctx.goals
+    .filter((g) => (g.currency ?? "ARS") === "ARS")
+    .flatMap((g) => g.contributions ?? [])
+    .filter((c) => c.fromAccountId && c.date.startsWith(ctx.month))
+    .reduce((s, c) => s + c.amountCents, 0);
   const spentSoFarCents = ctx.transactions
     .filter(isVariableSpend)
     .reduce((s, t) => s + t.amountCents - t.owedCents, 0);
@@ -431,5 +437,6 @@ export function buildDashboard(ctx: FinanceContext) {
     nextIncome: next,
     basis,
     budget: budgetSummary(ctx),
+    goalContributedCents,
   };
 }

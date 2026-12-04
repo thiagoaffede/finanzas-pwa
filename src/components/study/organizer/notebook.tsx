@@ -207,7 +207,7 @@ export function Notebook({
               type="button"
               aria-pressed={kind === f.v}
               onClick={() => setKind(f.v)}
-              className={cn("rounded-full px-2.5 py-1 text-[11px]", kind === f.v ? "bg-ink text-white" : "bg-surface-muted text-ink-2 hover:bg-border")}
+              className={cn("rounded-full px-2.5 py-1 text-[11px]", kind === f.v ? "bg-ink text-paper" : "bg-surface-muted text-ink-2 hover:bg-border")}
             >
               {f.l}
               {f.v === "duda" && openDoubts > 0 && ` · ${openDoubts}`}
@@ -487,7 +487,7 @@ function SummaryIndex({
                 role="tab"
                 aria-selected={c.id === courseId}
                 onClick={() => setCourseId(c.id)}
-                className={cn("max-w-full truncate rounded-full px-3 py-1 text-xs", c.id === courseId ? "bg-ink text-white" : "bg-surface-muted text-ink-2 hover:bg-border")}
+                className={cn("max-w-full truncate rounded-full px-3 py-1 text-xs", c.id === courseId ? "bg-ink text-paper" : "bg-surface-muted text-ink-2 hover:bg-border")}
               >
                 {c.name}
               </button>

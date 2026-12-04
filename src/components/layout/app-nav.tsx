@@ -30,7 +30,7 @@ function RailLink({ item, active }: { item: NavItem; active: boolean }) {
       )}
     >
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
-      <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-paper opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
         {item.label}
       </span>
     </Link>
@@ -46,7 +46,7 @@ export function Sidebar() {
         <Link
           href="/"
           aria-label="Mis Finanzas"
-          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-white shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]"
+          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-paper shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]"
         >
           <Wallet className="h-6 w-6" strokeWidth={1.6} />
         </Link>
@@ -83,7 +83,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:static lg:pt-0">
       <div className="mx-3 mt-2 flex h-14 items-center gap-3 rounded-[22px] px-3 max-lg:glass-bar lg:mx-0 lg:mt-0 lg:h-16 lg:px-10">
-        <Link href="/" aria-label="Inicio" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-white lg:hidden">
+        <Link href="/" aria-label="Inicio" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-paper lg:hidden">
           <Wallet className="h-[18px] w-[18px]" strokeWidth={1.7} />
         </Link>
         <p className="min-w-0 truncate text-[15px] tracking-tight text-ink-2">
@@ -114,7 +114,7 @@ export function BottomNav() {
       aria-label="Secciones"
       className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] select-none lg:hidden"
     >
-      <ul className="glass-bar mx-auto grid max-w-md grid-cols-5 rounded-[26px] px-1.5 py-1.5">
+      <ul className="glass-bar mx-auto grid max-w-lg grid-cols-6 rounded-[26px] px-1 py-1.5">
         {[...NAV_ITEMS.filter((i) => i.bottom), MORE_ITEM].map(({ href, short, icon: Icon }) => {
           const active =
             href === MORE_ITEM.href
@@ -132,8 +132,8 @@ export function BottomNav() {
               >
                 <span
                   className={cn(
-                    "flex h-8 w-12 items-center justify-center rounded-full transition-colors",
-                    active && "bg-ink text-white shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
+                    "flex h-8 w-11 items-center justify-center rounded-full transition-colors",
+                    active && "bg-ink text-paper shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={active ? 1.9 : 1.6} />

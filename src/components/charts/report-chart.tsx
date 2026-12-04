@@ -35,14 +35,14 @@ export function ReportChart({ data, height = 260 }: { data: ReportPoint[]; heigh
     <div style={{ height }} className="w-full">
       <ResponsiveContainer>
         <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#ecebe7" />
-          <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#8a8984" }} />
-          <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#8a8984" }} width={44} />
+          <CartesianGrid vertical={false} stroke="var(--color-border)" />
+          <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} />
+          <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} width={44} />
           <Tooltip content={<TooltipBox />} />
-          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "#52514e" }} />
+          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
           <Line dataKey="ingresosReales" name="Ingresos (pesos de hoy)" stroke="var(--color-series-1)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
           <Line dataKey="gastosReales" name="Gastos (pesos de hoy)" stroke="var(--color-series-2)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
-          <Line dataKey="ingresos" name="Ingresos (como entraron)" stroke="#8a8984" strokeDasharray="4 4" strokeWidth={1.5} dot={false} type="monotone" />
+          <Line dataKey="ingresos" name="Ingresos (como entraron)" stroke="var(--color-ink-3)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} type="monotone" />
         </LineChart>
       </ResponsiveContainer>
     </div>

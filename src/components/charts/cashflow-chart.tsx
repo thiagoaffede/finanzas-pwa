@@ -37,14 +37,14 @@ export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; h
     <div style={{ height }} className="w-full">
       <ResponsiveContainer>
         <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
-          <CartesianGrid vertical={false} stroke="#ecebe7" />
-          <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#8a8984" }} />
-          <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#8a8984" }} width={44} />
-          <Tooltip content={<TooltipBox />} cursor={{ fill: "#f1f1ee" }} />
-          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "#52514e" }} />
+          <CartesianGrid vertical={false} stroke="var(--color-border)" />
+          <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} />
+          <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} width={44} />
+          <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--color-surface-muted)" }} />
+          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
           <Bar dataKey="ingresos" name="Ingresos" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
           <Bar dataKey="egresos" name="Egresos" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Line dataKey="saldo" name="Saldo al cierre" stroke="#111a2c" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} type="monotone" />
+          <Line dataKey="saldo" name="Saldo al cierre" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

@@ -87,8 +87,8 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
               aria-pressed={active}
               onClick={() => setFilter(key)}
               className={cn(
-                "flex min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-transparent px-2 py-2.5 text-[13px] text-ink-2 transition-colors hover:bg-white/50 lg:justify-start lg:gap-2.5 lg:px-4 lg:py-3.5 lg:text-[15px]",
-                active && "border border-white/80 bg-white/70 text-ink shadow-[0_1px_2px_rgba(30,52,84,0.06)] stripes",
+                "flex min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-transparent px-2 py-2.5 text-[13px] text-ink-2 transition-colors hover:bg-glass/50 lg:justify-start lg:gap-2.5 lg:px-4 lg:py-3.5 lg:text-[15px]",
+                active && "border border-glass/80 bg-glass/70 text-ink shadow-[0_1px_2px_rgba(30,52,84,0.06)] stripes",
               )}
             >
               <Icon className="hidden h-[18px] w-[18px] shrink-0 sm:block lg:h-5 lg:w-5" strokeWidth={1.6} />
@@ -115,7 +115,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
 
       {canSave && (
         <form onSubmit={add} className="mb-4 grid gap-2">
-          <label className="flex h-14 items-center gap-3 rounded-2xl border border-white/80 bg-white/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-white/80 focus-within:ring-4 focus-within:ring-ink/[0.05]">
+          <label className="flex h-14 items-center gap-3 rounded-2xl border border-glass/80 bg-glass/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-glass/80 focus-within:ring-4 focus-within:ring-ink/[0.05]">
             <Plus className="h-5 w-5 shrink-0 text-ink-2" strokeWidth={1.7} />
             <input
               value={title}
@@ -132,7 +132,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
               </kbd>
               Enter para guardar
             </span>
-            <button type="submit" aria-label="Agregar tarea" disabled={busy || !title.trim()} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink text-white disabled:opacity-30 sm:hidden">
+            <button type="submit" aria-label="Agregar tarea" disabled={busy || !title.trim()} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ink text-paper disabled:opacity-30 sm:hidden">
               <CornerDownLeft className="h-4 w-4" />
             </button>
           </label>
@@ -145,7 +145,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
                 </option>
               ))}
             </Select>
-            <div className="flex rounded-xl border border-white/80 bg-white/40 p-0.5 text-xs" role="radiogroup" aria-label="Para cuándo">
+            <div className="flex rounded-xl border border-glass/80 bg-glass/40 p-0.5 text-xs" role="radiogroup" aria-label="Para cuándo">
               {(
                 [
                   ["hoy", "Hoy"],
@@ -159,7 +159,7 @@ export function TasksPanel({ tasks, courses, today, canSave, pendingTargets }: {
                   role="radio"
                   aria-checked={when === v}
                   onClick={() => setWhen(v)}
-                  className={`rounded-lg px-2.5 py-1 ${when === v ? "bg-ink text-white" : "text-ink-2 hover:bg-white/60"}`}
+                  className={`rounded-lg px-2.5 py-1 ${when === v ? "bg-ink text-paper" : "text-ink-2 hover:bg-glass/60"}`}
                 >
                   {l}
                 </button>

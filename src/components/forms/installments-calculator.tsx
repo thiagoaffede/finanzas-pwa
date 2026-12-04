@@ -70,10 +70,10 @@ export function InstallmentsCalculator({ defaultInflation = 0.025, defaultAltRat
       </Card>
 
       <div className="space-y-4 lg:col-span-3">
-        <Card className="bg-ink text-white">
-          <p className="text-xs text-white/60">Conviene</p>
+        <Card className="bg-ink text-paper">
+          <p className="text-xs text-paper/60">Conviene</p>
           <p className="mt-1 text-3xl font-semibold tracking-tight">{winner}</p>
-          {best?.result && <p className="mt-2 text-sm text-white/80">{best.result.summary}</p>}
+          {best?.result && <p className="mt-2 text-sm text-paper/80">{best.result.summary}</p>}
         </Card>
 
         {results.map(({ row, result }) => (

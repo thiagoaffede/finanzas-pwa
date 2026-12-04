@@ -166,7 +166,7 @@ function ToolButton({ label, active, disabled, onClick, children }: { label: str
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={cn("flex h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-surface disabled:opacity-30", active && "bg-ink text-white hover:bg-ink")}
+      className={cn("flex h-8 w-8 items-center justify-center rounded-lg text-ink-2 hover:bg-surface disabled:opacity-30", active && "bg-ink text-paper hover:bg-ink")}
     >
       {children}
     </button>

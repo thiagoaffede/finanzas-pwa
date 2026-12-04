@@ -37,7 +37,7 @@ export function DocumentUpload({ kind, canSave = true }: { kind: "bill" | "paysl
       }
       // Siempre se pasa a revisar: con datos si se pudo leer, vacío si hay que completarlo a mano.
       const warnings = [...(data.message ? [data.message] : []), ...(data.warnings ?? [])];
-      setState({ step: "confirm", draft: data.ok ? data.draft : {}, raw: data.raw ?? undefined, warnings, documentId: data.documentId ?? null });
+      setState({ step: "confirm", draft: data.draft ?? {}, raw: data.raw ?? undefined, warnings, documentId: data.documentId ?? null });
     } catch {
       setMessage("No se pudo enviar el archivo. Probá de nuevo con conexión.");
       setState({ step: "idle" });
@@ -107,7 +107,7 @@ export function DocumentUpload({ kind, canSave = true }: { kind: "bill" | "paysl
 }
 
 /** Achica fotos grandes (máx. 2000 px, JPEG) para no pasar el límite de 4 MB y ahorrar espacio. */
-async function shrinkImage(file: File): Promise<File> {
+export async function shrinkImage(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || file.size < 1_500_000) return file;
   try {
     const bitmap = await createImageBitmap(file);

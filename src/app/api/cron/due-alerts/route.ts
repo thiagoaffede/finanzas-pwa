@@ -1,3 +1,4 @@
+import { weeklySummary } from "@/lib/finance/weekly-summary";
 import { json } from "@/lib/api";
 import { getDb, hasDatabase } from "@/lib/db";
 import { loadFromDb } from "@/lib/data/context";
@@ -9,7 +10,7 @@ import { todayAR } from "@/lib/finance";
 import { syncOfficialIndices } from "@/lib/market/official-indices";
 import { syncFaecysScales } from "@/lib/market/faecys-sync";
 import { timingSafeEqual } from "node:crypto";
-import { getSettings } from "@/lib/data/repository";
+import { getSettings, listTransactions } from "@/lib/data/repository";
 import { listCourses, listEvents } from "@/lib/data/study";
 import { syncMoodleCalendar } from "@/lib/study/moodle-sync";
 import { buildStudyAlert } from "@/lib/study/alerts";
@@ -55,9 +56,13 @@ export async function GET(req: Request) {
 
   const ctx = await loadFromDb(db, today);
   const budget = await checkBudgetAlerts(db, ctx.today).catch((e) => ({ error: String(e) }));
+  const weeklyAlert = await listTransactions(db, { from: addDays(today, -64), to: addDays(today, -1), limit: 5000 })
+    .then((rows) => weeklySummary(rows, today))
+    .catch(() => null);
+  const weekly = weeklyAlert ? { alert: weeklyAlert.body, ...(await sendToAll(db, weeklyAlert)) } : "no es lunes o no hubo gastos";
   const payAlert = paydayAlert(ctx);
   const payday = payAlert ? { alert: payAlert.title, ...(await sendToAll(db, payAlert)) } : "no es día de cobro";
   const alert = buildDueAlert(dueItems(ctx), ctx.today, ctx.settings.reminderDays);
-  if (!alert) return json({ sent: 0, reason: "nada que avisar", budget, payday, indices, scales, moodle, study });
-  return json({ alert: alert.title, ...(await sendToAll(db, alert)), budget, payday, indices, scales, moodle, study });
+  if (!alert) return json({ sent: 0, reason: "nada que avisar", budget, payday, weekly, indices, scales, moodle, study });
+  return json({ alert: alert.title, ...(await sendToAll(db, alert)), budget, payday, weekly, indices, scales, moodle, study });
 }

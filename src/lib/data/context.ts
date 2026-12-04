@@ -76,6 +76,42 @@ export interface TxView {
   /** Pago de una boleta (no es gasto variable). */
   billId?: string | null;
   salaryPeriod?: string | null;
+  /** Foto o PDF del ticket. */
+  documentId?: string | null;
+}
+
+/** Fila de la base → movimiento para mostrar. */
+export function toTxView(t: Awaited<ReturnType<typeof repo.listTransactions>>[number]): TxView {
+  return {
+    id: t.id,
+    date: t.date,
+    description: t.description ?? t.category ?? (t.isIncome ? "Ingreso" : "Gasto"),
+    category: t.category ?? "Otros",
+    amountCents: t.amountCents,
+    paymentMethod: t.paymentMethod,
+    installments: t.installmentsCount,
+    owedByName: t.owedByName ?? undefined,
+    owedCents: t.owedCents,
+    reimbursedCents: t.reimbursedCents,
+    isIncome: t.isIncome,
+    accountId: t.accountId,
+    billId: t.billId,
+    salaryPeriod: t.salaryPeriod,
+    documentId: t.documentId,
+  };
+}
+
+/** Los mismos filtros que `searchTransactions`, sobre una lista ya cargada (modo ejemplo). */
+export function filterMovements(list: TxView[], f: repo.MovementFilters): TxView[] {
+  const q = f.q?.trim().toLowerCase();
+  return list.filter(
+    (t) =>
+      (!f.month || t.date.startsWith(f.month)) &&
+      (!f.accountId || t.accountId === f.accountId) &&
+      (!f.category || t.category === f.category) &&
+      (!f.type || Boolean(t.isIncome) === (f.type === "ingreso")) &&
+      (!q || `${t.description} ${t.category}`.toLowerCase().includes(q)),
+  );
 }
 
 export interface TransferView {
@@ -283,22 +319,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
     : 0;
 
   const income = resolveNetIncome(settings, payslips, profile, scales, today);
-  const movements: TxView[] = txRows.map((t) => ({
-    id: t.id,
-    date: t.date,
-    description: t.description ?? t.category ?? (t.isIncome ? "Ingreso" : "Gasto"),
-    category: t.category ?? "Otros",
-    amountCents: t.amountCents,
-    paymentMethod: t.paymentMethod,
-    installments: t.installmentsCount,
-    owedByName: t.owedByName ?? undefined,
-    owedCents: t.owedCents,
-    reimbursedCents: t.reimbursedCents,
-    isIncome: t.isIncome,
-    accountId: t.accountId,
-    billId: t.billId,
-    salaryPeriod: t.salaryPeriod,
-  }));
+  const movements: TxView[] = txRows.map(toTxView);
 
   return {
     demo: false,

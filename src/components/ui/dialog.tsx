@@ -27,7 +27,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90dvh] w-full min-w-0 max-w-md overflow-y-auto overflow-x-hidden rounded-t-[28px] border border-white/80 bg-surface p-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(30,52,84,0.35)] sm:rounded-card sm:pt-5"
+        className="max-h-[90dvh] w-full min-w-0 max-w-md overflow-y-auto overflow-x-hidden rounded-t-[28px] border border-glass/80 bg-surface p-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(30,52,84,0.35)] sm:rounded-card sm:pt-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15 sm:hidden" />

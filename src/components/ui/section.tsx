@@ -32,4 +32,4 @@ export function CollapsibleSection({
 }
 
 /** Clases para que cada <li> de una lista se vea como una fila "todo" (pastilla de vidrio). */
-export const TODO_LIST = "space-y-2 [&>li]:rounded-2xl [&>li]:border [&>li]:border-white/80 [&>li]:bg-white/55 [&>li]:px-3.5 [&>li]:shadow-[0_1px_2px_rgba(30,52,84,0.05)]";
+export const TODO_LIST = "space-y-2 [&>li]:rounded-2xl [&>li]:border [&>li]:border-glass/80 [&>li]:bg-glass/55 [&>li]:px-3.5 [&>li]:shadow-[0_1px_2px_rgba(30,52,84,0.05)]";

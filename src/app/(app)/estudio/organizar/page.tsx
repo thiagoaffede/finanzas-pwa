@@ -69,13 +69,13 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
             aria-current={tab === id ? "page" : undefined}
             className={cn(
               "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:py-2 sm:text-sm",
-              tab === id ? "bg-ink text-white shadow-[0_6px_14px_-8px_rgba(17,26,44,0.7)]" : "text-ink-2 hover:bg-white/60",
+              tab === id ? "bg-ink text-paper shadow-[0_6px_14px_-8px_rgba(17,26,44,0.7)]" : "text-ink-2 hover:bg-glass/60",
             )}
           >
             <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" strokeWidth={1.7} />
             <span className="truncate">{label}</span>
             {count[id] > 0 && (
-              <span className={cn("absolute right-1.5 top-1 rounded-full px-1.5 text-[10px] sm:static", tab === id ? "bg-white/20" : "bg-ink/[0.07]")} title={id === "anotador" ? "Dudas sin resolver" : "Pendientes"}>
+              <span className={cn("absolute right-1.5 top-1 rounded-full px-1.5 text-[10px] sm:static", tab === id ? "bg-glass/20" : "bg-ink/[0.07]")} title={id === "anotador" ? "Dudas sin resolver" : "Pendientes"}>
                 {count[id]}
               </span>
             )}

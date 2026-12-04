@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { shrinkImage } from "./document-upload";
 import { TransferDialog } from "./transfer-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -16,6 +17,9 @@ import { readQueue, type QueuedTransaction } from "@/lib/offline-queue";
 import { formatARS, formatUSD } from "@/lib/finance/money";
 import { send } from "@/lib/client-api";
 import type { TransferView, TxView } from "@/lib/data/context";
+import type { MovementFilters } from "@/lib/data/repository";
+import { MovementFiltersBar } from "./movement-filters";
+import type { CategoryHints } from "@/lib/finance/category-guess";
 
 const METHOD: Record<string, string> = { contado: "Efectivo", debito: "Débito", tarjeta: "Tarjeta", cuotas: "Cuotas", transferencia: "Transf." };
 const fmtDate = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
@@ -30,7 +34,13 @@ export function MovementsView({
   nextPayday,
   transfers = [],
   budgets = [],
+  filters = null,
+  month,
+  categoryHints,
 }: {
+  categoryHints?: CategoryHints;
+  filters?: MovementFilters | null;
+  month?: string;
   budgets?: BudgetHint[];
   transfers?: TransferView[];
   transactions: TxView[];
@@ -46,9 +56,10 @@ export function MovementsView({
   const router = useRouter();
   const [local, setLocal] = useState<QueuedTransaction[]>([]);
   useEffect(() => queueMicrotask(() => setLocal(readQueue())), []);
+  const shownLocal = filters ? [] : local;
 
   const rows = [
-    ...local.map((t) => ({
+    ...shownLocal.map((t) => ({
       id: t.clientId,
       date: t.date,
       description: t.description ?? "",
@@ -89,6 +100,7 @@ export function MovementsView({
           salary={salary}
           nextPayday={nextPayday}
           budgets={budgets}
+          categoryHints={categoryHints}
           onSynced={() => {
             setLocal(readQueue());
             router.refresh();
@@ -99,11 +111,12 @@ export function MovementsView({
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
-            <CardTitle>Movimientos del mes</CardTitle>
+            <CardTitle>{filters ? `${rows.length === 300 ? "Más de 300" : rows.length} ${rows.length === 1 ? "resultado" : "resultados"}` : "Movimientos del mes"}</CardTitle>
             <span className="num text-xs text-ink-3">Neto {formatARS(net)}</span>
           </CardHeader>
+          {month && <MovementFiltersBar filters={filters} month={month} accounts={accounts} />}
           {items.length === 0 ? (
-            <p className="text-sm text-ink-3">Todavía no cargaste movimientos este mes.</p>
+            <p className="text-sm text-ink-3">{filters ? "No hay movimientos con esos filtros." : "Todavía no cargaste movimientos este mes."}</p>
           ) : (
             <ul className="divide-y divide-border">
               {items.map((it) => {
@@ -151,6 +164,7 @@ export function MovementsView({
                         {r.installments > 1 ? ` ${r.installments}x` : ""}
                         {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
                         {r.local && " · pendiente de sincronizar"}
+                        {"documentId" in r && r.documentId && <Paperclip className="ml-1 inline h-3 w-3 align-[-1px]" aria-label="Con ticket" />}
                       </p>
                     </div>
                     <span className={`num shrink-0 font-medium ${r.isIncome ? "text-good" : ""}`}>
@@ -265,6 +279,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
             </Field>
           )}
         </div>
+        {!tx.isIncome && <TicketField txId={tx.id} documentId={tx.documentId ?? null} />}
         {accounts.length > 0 && (
           <Field label={tx.isIncome ? "Entró en" : "Salió de"}>
             <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -288,5 +303,69 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/** Foto o PDF del ticket: se sube al toque (no hace falta "Guardar cambios"). */
+function TicketField({ txId, documentId }: { txId: string; documentId: string | null }) {
+  const router = useRouter();
+  const [docId, setDocId] = useState(documentId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(original: File) {
+    setBusy(true);
+    setError(null);
+    const form = new FormData();
+    form.append("file", await shrinkImage(original));
+    const res = await fetch(`/api/transactions/${txId}/ticket`, { method: "POST", body: form }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    setBusy(false);
+    if (!res?.ok) return setError(data?.error ?? "No se pudo subir. Probá de nuevo con conexión.");
+    setDocId(data.documentId);
+    router.refresh();
+  }
+
+  async function remove() {
+    if (!window.confirm("¿Sacar la foto del ticket?")) return;
+    setBusy(true);
+    const r = await send(`/api/transactions/${txId}/ticket`, "DELETE");
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setDocId(null);
+    router.refresh();
+  }
+
+  return (
+    <Field label="Ticket" hint={error ?? undefined}>
+      <div className="flex flex-wrap items-center gap-2">
+        {docId && (
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/documents/${docId}`} target="_blank" rel="noreferrer">
+              <Paperclip className="h-3.5 w-3.5" /> Ver ticket
+            </a>
+          </Button>
+        )}
+        <label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-ink-2 hover:bg-glass/60 ${busy ? "pointer-events-none opacity-50" : ""}`}>
+          {busy ? "Subiendo…" : docId ? "Cambiar foto" : "Agregar foto o PDF"}
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) upload(f);
+            }}
+          />
+        </label>
+        {docId && (
+          <Button variant="ghost" size="sm" disabled={busy} onClick={remove} className="text-bad">
+            Sacar
+          </Button>
+        )}
+      </div>
+    </Field>
   );
 }

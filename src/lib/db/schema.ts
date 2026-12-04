@@ -36,7 +36,7 @@ export const billProviderEnum = pgEnum("bill_provider", ["EDES", "CAMUZZI", "BVC
 export const billStatusEnum = pgEnum("bill_status", ["pending", "paid", "overdue"]);
 export const paymentMethodEnum = pgEnum("payment_method", ["contado", "debito", "tarjeta", "cuotas", "transferencia"]);
 export const indexTypeEnum = pgEnum("index_type", ["ICL", "IPC", "FIXED"]);
-export const documentKindEnum = pgEnum("document_kind", ["bill", "payslip"]);
+export const documentKindEnum = pgEnum("document_kind", ["bill", "payslip", "ticket"]);
 export const documentStatusEnum = pgEnum("document_status", ["uploaded", "parsed", "confirmed", "failed"]);
 
 // ─── Cuentas y categorías ───────────────────────────────────────────────────
@@ -99,6 +99,8 @@ export const transactions = pgTable(
     billId: uuid("bill_id").references(() => bills.id, { onDelete: "set null" }),
     /** Cobro de sueldo: mes trabajado (YYYY-MM). Arma el historial de sueldos. */
     salaryPeriod: text("salary_period"),
+    /** Foto o PDF del ticket de la compra. */
+    documentId: uuid("document_id").references(() => documents.id, { onDelete: "set null" }),
     /** Para la cola offline: id generado en el cliente, evita duplicados al sincronizar. */
     clientId: text("client_id").unique(),
     ...timestamps,

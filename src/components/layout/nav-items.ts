@@ -17,7 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/presupuesto", label: "Presupuesto y vencimientos", short: "Presup.", icon: PiggyBank, bottom: true },
   { href: "/planificacion", label: "Objetivos y planificación", short: "Planes", icon: Target, bottom: true },
   { href: "/plan", label: "Mi plan", short: "Plan", icon: Compass, hint: "Cuánto ahorrar, presupuesto sugerido y cómo venís" },
-  { href: "/estudio", label: "Estudio", short: "Estudio", icon: GraduationCap, hint: "Tus ATI: temas, ritmo, fechas, tareas, anotador y pomodoro" },
+  { href: "/estudio", label: "Estudio", short: "Estudio", icon: GraduationCap, bottom: true, hint: "Tus ATI: temas, ritmo, fechas, tareas, anotador y pomodoro" },
   { href: "/reporte", label: "Reporte mensual", short: "Reporte", icon: BarChart3, hint: "Ingresos, gastos e inflación: cuánto te rinde la plata" },
   { href: "/sueldo-alquiler", label: "Sueldo y alquiler", short: "Sueldo", icon: Briefcase, hint: "Recibos, historial de sueldos y ajuste del alquiler" },
   { href: "/calculadoras", label: "Calculadoras", short: "Calcular", icon: Calculator, hint: "Cuotas vs. contado, plazo fijo y más" },

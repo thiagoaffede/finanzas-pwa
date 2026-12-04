@@ -48,6 +48,11 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - **Cuentas**: banco, billetera virtual, efectivo, tarjeta, en pesos o en dólares, cada una con su saldo.
 - **Transferencias entre cuentas**: de la billetera al banco, retiros de efectivo, y compra o venta de dólares con el tipo de cambio de la operación. No cuentan como gasto ni como ingreso.
 - **Gastos compartidos**: la parte que te deben y lo que ya te devolvieron.
+- **Buscador y filtros**: buscá "Coto" o "Netflix" en todos los meses y filtrá por mes, cuenta, categoría o tipo.
+- **Categoría automática**: aprende de lo que ya cargaste y reconoce comercios conocidos (YPF, Netflix, farmacia…).
+- **Foto del ticket** en cada gasto (foto o PDF), para verla después.
+- **Importar resumen o extracto**: el CSV o PDF de la tarjeta, el banco o Mercado Pago; marca los repetidos y las cuotas de compras anteriores, y revisás todo antes de cargarlo.
+- **Modo oscuro**: automático según el celu o la compu, o elegido en Configuración.
 
 ### 🗓️ Presupuesto y vencimientos
 - **Presupuesto mensual por categoría**, con aviso al llegar al 80 % y otro si te pasás.
@@ -56,6 +61,7 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - **"Lo pago más adelante"**: el gasto queda como vencimiento y no te descuenta plata hoy.
 - **Cuotas de tarjeta** proyectadas a 12 meses, según el día de cierre y de vencimiento de cada tarjeta.
 - **Avisos push** de cada vencimiento con los días de anticipación que elijas, a las 8 de la mañana.
+- **Resumen semanal** los lunes: cuánto gastaste la semana pasada, contra tu promedio y en qué.
 
 ### 💼 Sueldo y alquiler
 - **Estimador de sueldo** del convenio de Empleados de Comercio (CCT 130/75): antigüedad, presentismo, aportes y aguinaldo proporcional.

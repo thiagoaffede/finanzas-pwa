@@ -18,7 +18,7 @@ export default function MasPage() {
         <ul className="divide-y divide-border/70">
           {items.map(({ href, label, hint, icon: Icon }) => (
             <li key={href}>
-              <Link href={href} className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-white/50 active:bg-white/70">
+              <Link href={href} className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-glass/50 active:bg-glass/70">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.06] text-ink">
                   <Icon className="h-5 w-5" strokeWidth={1.7} />
                 </span>

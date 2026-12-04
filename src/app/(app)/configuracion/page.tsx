@@ -6,6 +6,7 @@ import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { IndicesManager, LogoutButton, PayrollProfileForm, ScalesManager, SettingsForm } from "@/components/forms/settings-forms";
 import { loadFinanceContext } from "@/lib/data/context";
 import { PushToggle } from "@/components/forms/push-toggle";
+import { ThemePicker } from "@/components/forms/theme-picker";
 import { authEnabled } from "@/lib/auth";
 import { todayAR } from "@/lib/finance";
 import { refreshStaleData } from "@/lib/market/refresh";
@@ -23,6 +24,7 @@ export default async function ConfiguracionPage() {
       <PageHeader title="Configuración" description="Supuestos de inflación, saldo, tu puesto, escalas del convenio e índices del alquiler." />
       {ctx.demo && <DemoNotice />}
 
+      <ThemePicker />
       <PushToggle canSave={canSave} />
       <SettingsForm initial={ctx.settings} canSave={canSave} usesAccounts={ctx.accounts.some((a) => a.kind !== "tarjeta")} />
       <PayrollProfileForm initial={ctx.profile} canSave={canSave} />

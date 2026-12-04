@@ -27,7 +27,7 @@ function AnalogClock({ seconds, className }: { seconds: number | null; className
   const secDeg = s * 6;
   return (
     <svg viewBox="0 0 200 200" className={className} role="img" aria-label="Reloj">
-      <circle cx="100" cy="100" r="96" fill="rgba(255,255,255,0.35)" />
+      <circle cx="100" cy="100" r="96" fill="var(--color-glass)" fillOpacity={0.35} />
       {TICKS.map((i) => {
         const major = i % 5 === 0;
         return (
@@ -69,7 +69,7 @@ export function ClockCard({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-4 rounded-card border border-white/90 bg-gradient-to-br from-white/85 to-white/50 p-4 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_40px_-22px_rgba(30,52,84,0.45)] lg:gap-8 lg:p-7",
+        "flex items-center gap-4 rounded-card border border-glass/90 bg-gradient-to-br from-glass/85 to-glass/50 p-4 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_40px_-22px_rgba(30,52,84,0.45)] lg:gap-8 lg:p-7",
         className,
       )}
     >

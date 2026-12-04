@@ -82,41 +82,6 @@ export function NewGoalForm({ canSave }: { canSave: boolean }) {
   );
 }
 
-/** Sumar (o restar, con monto negativo) un aporte a un objetivo. */
-export function GoalContribution({ goalId, canSave, currency = "ARS" }: { goalId: string; canSave: boolean; currency?: "ARS" | "USD" }) {
-  const router = useRouter();
-  const [amount, setAmount] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [n, setN] = useState(0);
-
-  if (!canSave) return null;
-
-  async function add() {
-    if (!amount) return;
-    setBusy(true);
-    setError(null);
-    const r = await send(`/api/goals/${goalId}/contributions`, "POST", { amountCents: amount });
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
-    setAmount(0);
-    setN((x) => x + 1);
-    router.refresh();
-  }
-
-  return (
-    <div className="mt-4 flex items-center gap-2">
-      <div className="flex-1">
-        <MoneyInput key={n} valueCents={0} onChange={setAmount} placeholder="Sumar aporte" currency={currency} />
-      </div>
-      <Button variant="outline" size="sm" disabled={busy || !amount} onClick={add}>
-        Sumar
-      </Button>
-      {error && <span className="text-xs text-bad">{error}</span>}
-    </div>
-  );
-}
-
 /** Editar o eliminar un objetivo. */
 export function GoalEditor({
   goal,

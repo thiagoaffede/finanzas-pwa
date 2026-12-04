@@ -108,6 +108,8 @@ export interface GoalView {
   monthlyContributionCents: number;
   targetDate: ISODate | null;
   currency: "ARS" | "USD";
+  /** Aportes cargados, del más nuevo al más viejo. */
+  contributions: repo.GoalContributionView[];
 }
 
 export type IncomeSource = "manual" | "recibo" | "estimado" | "ejemplo" | "sin datos";
@@ -326,6 +328,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
       monthlyContributionCents: g.monthlyContributionCents ?? 0,
       targetDate: g.targetDate,
       currency: g.currency,
+      contributions: g.contributions,
     })),
     accounts,
     avgVariableSpendCents,
@@ -383,7 +386,7 @@ export function loadDemo(today: ISODate): FinanceContext {
       .flatMap(installmentPlan)
       .filter((i) => i.month >= month)
       .map((i) => ({ month: i.month, dueDate: `${i.month}-22`, label: i.label, amountCents: i.amountCents })),
-    goals: demo.demoGoals().map((g) => ({ ...g, targetDate: null, currency: "ARS" as const })),
+    goals: demo.demoGoals().map((g) => ({ ...g, targetDate: null, currency: "ARS" as const, contributions: [] })),
     accounts: [],
     avgVariableSpendCents: 33_000_000,
     netIncomeCents: demo.DEMO_NET_INCOME_CENTS,

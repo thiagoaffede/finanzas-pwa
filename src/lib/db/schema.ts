@@ -262,7 +262,18 @@ export const goalContributions = pgTable("goal_contributions", {
     .notNull()
     .references(() => goals.id, { onDelete: "cascade" }),
   date: date("date").notNull(),
+  /** En la moneda del objetivo. */
   amountCents: cents("amount_cents").notNull(),
+  /** Cuenta de la que sale la plata (se descuenta de su saldo). Null = ya estaba aparte. */
+  fromAccountId: uuid("from_account_id").references(() => accounts.id),
+  /** Lo que sale de la cuenta origen si es de otra moneda que el objetivo. */
+  fromAmountCents: cents("from_amount_cents"),
+  /** Cuenta propia a la que va (suma a su saldo), si va a una. */
+  toAccountId: uuid("to_account_id").references(() => accounts.id),
+  /** Adónde fue a parar si no es una cuenta: plazo fijo, FCI, efectivo guardado... */
+  destination: text("destination"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // ─── Documentos (PDF/fotos) ─────────────────────────────────────────────────

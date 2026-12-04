@@ -28,7 +28,7 @@ export type IndexType = (typeof INDEX_TYPES)[number];
 export const CURRENCIES = ["ARS", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-export const ACCOUNT_KINDS = ["efectivo", "banco", "billetera", "tarjeta", "reserva"] as const;
+export const ACCOUNT_KINDS = ["efectivo", "banco", "billetera", "tarjeta", "reserva", "plazo_fijo"] as const;
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export type CashflowKind =

@@ -214,8 +214,8 @@ describe("repositorio (PGlite)", () => {
 
   it("objetivos: suma de aportes", async () => {
     const g = await repo.createGoal(db, { name: "Vacaciones", targetCents: 1_000_000_00, monthlyContributionCents: 100_000_00 });
-    await repo.addGoalContribution(db, g.id, TODAY, 150_000_00);
-    await repo.addGoalContribution(db, g.id, TODAY, 50_000_00);
+    await repo.addGoalContribution(db, g.id, { date: TODAY, amountCents: 150_000_00 });
+    await repo.addGoalContribution(db, g.id, { date: TODAY, amountCents: 50_000_00 });
     const [goal] = await repo.listGoals(db);
     expect(goal.savedCents).toBe(200_000_00);
   });
@@ -355,5 +355,94 @@ describe("repositorio (PGlite)", () => {
     if (!broken.ok) return;
     await expect(restoreBackup(db, broken.backup)).rejects.toThrow(/quedaron como estaban/);
     expect((await createBackup(db)).tables.transactions).toHaveLength(n);
+  });
+});
+
+describe("aportes a objetivos con cuentas (PGlite)", () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await freshDb();
+  }, 30_000);
+
+  const balance = async (id: string) => (await repo.listAccounts(db)).find((a) => a.id === id)!.balanceCents;
+
+  it("descuenta de la cuenta origen, suma en la destino y se revierte al editar o borrar", async () => {
+    const banco = await repo.createAccount(db, { name: "Banco", kind: "banco", balanceCents: 500_000_00 });
+    const reserva = await repo.createAccount(db, { name: "Reserva", kind: "reserva", balanceCents: 0 });
+    const g = await repo.createGoal(db, { name: "Fondo", targetCents: 1_000_000_00, monthlyContributionCents: 100_000_00 });
+
+    // Un aporte viejo, sin cuentas, se puede borrar.
+    const viejo = await repo.addGoalContribution(db, g.id, { date: TODAY, amountCents: 30_000_00 });
+    expect((await repo.listGoals(db))[0].savedCents).toBe(30_000_00);
+    expect(await repo.deleteGoalContribution(db, viejo.id)).not.toBeNull();
+    expect((await repo.listGoals(db))[0].savedCents).toBe(0);
+
+    // A un plazo fijo: sale del banco y queda anotado el destino.
+    const pf = await repo.addGoalContribution(db, g.id, { date: TODAY, amountCents: 80_000_00, fromAccountId: banco.id, destination: "Plazo fijo" });
+    expect(await balance(banco.id)).toBe(420_000_00);
+    const [goal] = await repo.listGoals(db);
+    expect(goal.savedCents).toBe(80_000_00);
+    expect(goal.contributions[0]).toMatchObject({ fromAccountName: "Banco", destination: "Plazo fijo" });
+
+    // A otra cuenta propia: se mueve como una transferencia.
+    const mov = await repo.addGoalContribution(db, g.id, { date: TODAY, amountCents: 20_000_00, fromAccountId: banco.id, toAccountId: reserva.id });
+    expect(await balance(banco.id)).toBe(400_000_00);
+    expect(await balance(reserva.id)).toBe(20_000_00);
+
+    // Editar recalcula los saldos.
+    await repo.updateGoalContribution(db, pf.id, { amountCents: 50_000_00 });
+    expect(await balance(banco.id)).toBe(430_000_00);
+
+    // Borrar devuelve la plata.
+    await repo.deleteGoalContribution(db, mov.id);
+    await repo.deleteGoalContribution(db, pf.id);
+    expect(await balance(banco.id)).toBe(500_000_00);
+    expect(await balance(reserva.id)).toBe(0);
+  });
+
+  it("valida cuentas y moneda", async () => {
+    const usd = await repo.createAccount(db, { name: "Dólares", kind: "banco", balanceCents: 0, currency: "USD" });
+    const [g] = await repo.listGoals(db);
+    expect(await repo.checkGoalContribution(db, g.id, { amountCents: 100, toAccountId: usd.id })).toMatch(/pesos/);
+    expect(await repo.checkGoalContribution(db, g.id, { amountCents: 100, fromAccountId: usd.id })).toMatch(/dólares salieron/);
+    expect(await repo.checkGoalContribution(db, g.id, { amountCents: 100, fromAccountId: usd.id, fromAmountCents: 1 })).toBeNull();
+  });
+});
+
+describe("plazo fijo (PGlite)", () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await freshDb();
+  }, 30_000);
+
+  const acc = async (id: string) => (await repo.listAccounts(db)).find((a) => a.id === id);
+
+  it("se arma con plata del banco, no cuenta como disponible y al cobrar pasa con intereses", async () => {
+    const banco = await repo.createAccount(db, { name: "Banco", kind: "banco", balanceCents: 1_500_000_00 });
+    const pf = await repo.createAccount(db, {
+      name: "PF Nación",
+      kind: "plazo_fijo",
+      balanceCents: 1_000_000_00,
+      fromAccountId: banco.id,
+      annualRateBps: 3650,
+      startDate: "2026-11-01",
+      termDays: 30,
+    });
+    expect((await acc(banco.id))!.balanceCents).toBe(500_000_00);
+    expect(await acc(pf.id)).toMatchObject({ balanceCents: 1_000_000_00, annualRateBps: 3650, termDays: 30, startDate: "2026-11-01" });
+
+    const ctx = await loadFromDb(db, TODAY);
+    const { availableBalance } = await import("./context");
+    expect(availableBalance(ctx).cents).toBe(500_000_00);
+
+    // Renovar: los intereses entran como ingreso y el capital crece.
+    expect(await repo.collectFixedTerm(db, pf.id, { date: "2026-12-01", receivedCents: 1_030_000_00, renew: { termDays: 30, annualRateBps: 3000 } })).toMatchObject({ ok: true, interestCents: 30_000_00 });
+    expect(await acc(pf.id)).toMatchObject({ balanceCents: 1_030_000_00, annualRateBps: 3000, startDate: "2026-12-01" });
+
+    // Cobrar a una cuenta: pasa todo y el plazo fijo se archiva.
+    expect(await repo.collectFixedTerm(db, pf.id, { date: "2026-12-31", receivedCents: 1_055_000_00, toAccountId: banco.id })).toMatchObject({ ok: true });
+    expect(await acc(pf.id)).toBeUndefined();
+    expect((await acc(banco.id))!.balanceCents).toBe(500_000_00 + 1_055_000_00);
+    expect(await repo.collectFixedTerm(db, banco.id, { date: "2026-12-31", receivedCents: 1 })).toHaveProperty("error");
   });
 });

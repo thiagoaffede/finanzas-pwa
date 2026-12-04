@@ -18,10 +18,12 @@ import {
   lastDayOfMonth,
   buildMoneyPlan,
   isMultiCuota,
+  fixedTerm,
+  monthOf,
   type CashflowInput,
   type DueItem,
 } from "@/lib/finance";
-import { availableBalance, isVariableSpend, type FinanceContext } from "@/lib/data/context";
+import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext } from "@/lib/data/context";
 import { monthLabel } from "@/lib/labels";
 
 /** Arma los números del tablero a partir del contexto (base real o datos de ejemplo). */
@@ -157,7 +159,10 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
   const thisMonth = [
     ...(unpaidBills ? [out("bill", "Boletas impagas", unpaidBills)] : []),
     ...(variable > spentThisMonth ? [out("expense", "Gastos variables (resto del mes)", variable - spentThisMonth)] : []),
-    ...goals.map((g) => out("goal", g.name, g.monthlyContributionCents)),
+    ...goals.flatMap((g) => {
+      const pending = pendingGoalContribution(g, ctx.month);
+      return pending > 0 ? [out("goal", g.name, pending)] : [];
+    }),
     ...(rentDue && ctx.today <= rentDue && rent.get(ctx.month) ? [out("rent", "Alquiler", rent.get(ctx.month)!)] : []),
   ];
 
@@ -178,6 +183,12 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
       ...laterOneOffs.map((b) => out("bill", b.label, b.amountCents, b.dueDate.slice(0, 7))),
       ...spaced.map((x) => out("bill", x.label, x.amountCents, x.month)),
       ...[...rent.entries()].filter(([month]) => month > ctx.month).map(([month, amountCents]) => out("rent", "Alquiler", amountCents, month)),
+      // Plazos fijos en pesos: vuelven a estar disponibles (capital + intereses) el mes que vencen.
+      ...ctx.accounts
+        .filter((a) => a.kind === "plazo_fijo" && (a.currency ?? "ARS") === "ARS" && a.startDate && a.termDays && a.balanceCents > 0)
+        .map((a) => ({ a, r: fixedTerm({ principalCents: a.balanceCents, annualRateBps: a.annualRateBps ?? 0, startDate: a.startDate!, termDays: a.termDays! }, ctx.today) }))
+        .map(({ a, r }) => ({ month: r.daysLeft > 0 ? monthOf(r.maturityDate) : ctx.month, kind: "income" as const, direction: "in" as const, label: `Vence ${a.name}`, amountCents: r.totalCents }))
+        .filter((x) => window.includes(x.month)),
       // Sueldo: entra el N.º día hábil (el del mes anterior, proporcional si entraste a mitad de mes).
       // El del mes en curso cuenta si todavía no se cobró (el día de pago cuenta como pendiente).
       ...window
@@ -264,18 +275,32 @@ export function billAnomalies(ctx: FinanceContext) {
     });
 }
 
+/**
+ * Lo que falta apartar este mes para un objetivo: el aporte mensual menos lo que ya aportaste
+ * desde tus cuentas este mes (eso ya bajó el saldo, no se descuenta dos veces).
+ */
+export function pendingGoalContribution(
+  g: { monthlyContributionCents: number; contributions?: { date: string; amountCents: number; fromAccountId: string | null }[] },
+  month: string,
+) {
+  const paid = (g.contributions ?? [])
+    .filter((c) => c.fromAccountId && c.date.startsWith(month))
+    .reduce((s, c) => s + c.amountCents, 0);
+  return Math.max(0, g.monthlyContributionCents - paid);
+}
+
 export function buildDashboard(ctx: FinanceContext) {
   const items = dueItems(ctx);
   const goalContributionsCents = ctx.goals
     .filter((g) => g.savedCents < g.targetCents)
-    .reduce((s, g) => s + g.monthlyContributionCents, 0);
+    .reduce((s, g) => s + pendingGoalContribution(g, ctx.month), 0);
   const spentSoFarCents = ctx.transactions
     .filter(isVariableSpend)
     .reduce((s, t) => s + t.amountCents - t.owedCents, 0);
 
   const obligations = items.map((d) => ({ label: d.label, amountCents: d.amountCents, dueDate: d.dueDate, paid: d.paid }));
   const paidThisMonth = salaryPayment(ctx.month, payrollInput(ctx)).amountCents;
-  const cashAccounts = ctx.accounts.filter((a) => a.kind !== "tarjeta" && (a.currency ?? "ARS") === "ARS");
+  const cashAccounts = ctx.accounts.filter(isSpendableAccount);
   const next = ctx.netIncomeCents > 0 ? nextIncome(ctx) : null;
 
   // Base del cálculo:

@@ -13,6 +13,7 @@ import { send } from "@/lib/client-api";
 import { formatARS, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
 import type { PaymentMethod } from "@/types/finance";
+import { Segmented } from "@/components/ui/segmented";
 
 export const CATEGORIES = ["Comida", "Hogar", "Traslados", "Salud", "Deporte", "Salidas", "Ropa", "Servicios", "Suscripciones", "Educación", "Facultad", "Regalos", "Otros"];
 
@@ -222,22 +223,20 @@ export function QuickExpense({
   return (
     <Card id="nuevo" className={params.get("nuevo") ? "ring-2 ring-accent/30" : ""}>
       <CardHeader>
-        <div className="flex items-center gap-1 rounded-xl bg-surface-muted p-1 text-sm">
-          {[false, true].map((v) => (
-            <button
-              key={String(v)}
-              type="button"
-              onClick={() => {
-                setIncome(v);
-                setIsSalary(false);
-                setError(null);
-              }}
-              className={`rounded-lg px-3 py-1 ${income === v ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-3"}`}
-            >
-              {v ? "Ingreso" : "Gasto"}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Tipo"
+          className="w-48"
+          value={income}
+          onChange={(v) => {
+            setIncome(v);
+            setIsSalary(false);
+            setError(null);
+          }}
+          options={[
+            { value: false, label: "Gasto" },
+            { value: true, label: "Ingreso" },
+          ]}
+        />
         {pending > 0 && (
           <span className="flex items-center gap-1 text-[11px] text-warn">
             <CloudOff className="h-3.5 w-3.5" /> {pending} sin sincronizar
@@ -246,9 +245,8 @@ export function QuickExpense({
       </CardHeader>
       <form onSubmit={submit} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {income && (
-          <label className="col-span-2 flex items-center gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-sm sm:col-span-4">
-            <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={isSalary} onChange={(e) => toggleSalary(e.target.checked)} />
-            <span>
+          <label className="col-span-2 flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm sm:col-span-4">
+            <span className="min-w-0 flex-1">
               Es mi sueldo
               {isSalary && salary && (
                 <span className="block text-[11px] text-ink-3">
@@ -257,6 +255,7 @@ export function QuickExpense({
               )}
               {isSalary && !salary && <span className="block text-[11px] text-ink-3">No tengo un estimado: cargá lo que cobraste.</span>}
             </span>
+            <input type="checkbox" role="switch" className="switch" checked={isSalary} onChange={(e) => toggleSalary(e.target.checked)} />
           </label>
         )}
         <Field label="Monto" className="col-span-2 sm:col-span-1">
@@ -314,19 +313,19 @@ export function QuickExpense({
               </Field>
             )}
             <div className="col-span-2 grid gap-2 sm:col-span-4 sm:grid-cols-2">
-              <label className="flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
-                <input type="checkbox" className="mt-0.5 h-4 w-4" checked={later} onChange={(e) => setLater(e.target.checked)} />
-                <span>
+              <label className="flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+                <span className="min-w-0 flex-1">
                   Lo pago más adelante
                   <span className="block text-[11px] text-ink-3">Queda como vencimiento y no te descuenta plata hoy.</span>
                 </span>
+                <input type="checkbox" role="switch" className="switch" checked={later} onChange={(e) => setLater(e.target.checked)} />
               </label>
-              <label className="flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
-                <input type="checkbox" className="mt-0.5 h-4 w-4" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
-                <span>
+              <label className="flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+                <span className="min-w-0 flex-1">
                   Se repite todos los meses
                   <span className="block text-[11px] text-ink-3">Gasto fijo (gimnasio, suscripción, seguro): te lo recuerdo y ajustás el monto al pagarlo.</span>
                 </span>
+                <input type="checkbox" role="switch" className="switch" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
               </label>
             </div>
             {repeat && (

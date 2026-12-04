@@ -93,16 +93,18 @@ export function SettingsForm({ initial, canSave, usesAccounts = false }: { initi
           <MoneyInput valueCents={v.bufferCents} onChange={(c) => set("bufferCents", c)} />
         </Field>
         <Field label="Sueldo neto" hint={manualIncome ? "Tiene prioridad sobre recibos y estimaciones." : "Se toma del último recibo o de la estimación por convenio."}>
-          <label className="mb-2 flex items-center gap-2 text-sm">
+          <label className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+            Cargarlo a mano
             <input
               type="checkbox"
+              role="switch"
+              className="switch"
               checked={manualIncome}
               onChange={(e) => {
                 setManualIncome(e.target.checked);
                 set("netIncomeCents", e.target.checked ? (v.netIncomeCents ?? 0) : null);
               }}
             />
-            Cargarlo a mano
           </label>
           {manualIncome && <MoneyInput valueCents={v.netIncomeCents ?? 0} onChange={(c) => set("netIncomeCents", c)} />}
         </Field>

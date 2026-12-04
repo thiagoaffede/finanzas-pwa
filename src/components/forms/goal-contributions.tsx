@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { parseRatePct } from "@/lib/finance/interest";
 import { FixedTermPreview, RateInput } from "./fixed-term";
 import type { GoalContributionView } from "@/lib/data/repository";
+import { Segmented } from "@/components/ui/segmented";
 
 type Currency = "ARS" | "USD";
 type Account = { id: string; name: string; kind: string; balanceCents: number; currency?: Currency };
@@ -224,23 +225,16 @@ function ContributionDialog({
   return (
     <Dialog title={c ? "Editar aporte" : `Aportar a ${goal.name}`} onClose={onClose}>
       <div className="grid gap-3">
-        <div className="flex gap-1 rounded-xl bg-surface-muted p-1 text-xs" role="tablist" aria-label="Tipo de movimiento">
-          {[
-            { v: false, label: "Poner plata" },
-            { v: true, label: "Sacar plata" },
-          ].map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              role="tab"
-              aria-selected={withdraw === o.v}
-              onClick={() => setWithdraw(o.v)}
-              className={cn("flex-1 rounded-lg px-3 py-1.5 font-medium", withdraw === o.v ? "bg-surface text-ink shadow-sm" : "text-ink-3")}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Tipo de movimiento"
+          size="sm"
+          value={withdraw}
+          onChange={setWithdraw}
+          options={[
+            { value: false, label: "Poner plata" },
+            { value: true, label: "Sacar plata" },
+          ]}
+        />
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Monto">

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Stat } from "@/components/ui/stat";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
@@ -266,13 +267,11 @@ export default async function DashboardPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                <p className="num text-5xl font-semibold tracking-tight">
-                  {formatARS(s.perDayCents)}
+                <p className="text-5xl font-semibold tracking-tight">
+                  <RollingNumber cents={s.perDayCents} />
                 </p>
                 <p className="pb-1.5 text-sm text-ink-2">
-                  <span className="num font-medium text-ink">
-                    {formatARS(s.perWeekCents)}
-                  </span>{" "}
+                  <RollingNumber cents={s.perWeekCents} className="font-medium text-ink" />{" "}
                   por semana
                 </p>
               </div>
@@ -286,19 +285,19 @@ export default async function DashboardPage() {
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
-                    value={formatARS(s.netIncomeCents)}
+                    value={<RollingNumber cents={s.netIncomeCents} />}
                     hint="en tus cuentas"
                   />
                 ) : (
                   <Stat
                     label="Ingreso neto"
-                    value={formatARS(s.netIncomeCents)}
+                    value={<RollingNumber cents={s.netIncomeCents} />}
                     hint={INCOME_HINT[d.netIncomeSource]}
                   />
                 )}
                 <Stat
                   label="Vencimientos y cuotas"
-                  value={formatARS(s.obligationsCents)}
+                  value={<RollingNumber cents={s.obligationsCents} />}
                   hint={
                     d.basis === "saldo"
                       ? "impagos de este mes"
@@ -307,11 +306,20 @@ export default async function DashboardPage() {
                 />
                 <Stat
                   label="A objetivos"
-                  value={formatARS(s.goalContributionsCents)}
+                  value={<RollingNumber cents={d.goalContributedCents + s.goalContributionsCents} />}
+                  hint={
+                    d.goalContributedCents > 0
+                      ? s.goalContributionsCents > 0
+                        ? `${formatARS(d.goalContributedCents)} ya separados · faltan ${formatARS(s.goalContributionsCents)}`
+                        : "ya separado este mes"
+                      : s.goalContributionsCents > 0
+                        ? "por separar este mes"
+                        : undefined
+                  }
                 />
                 <Stat
                   label="Te queda"
-                  value={formatARS(s.remainingCents)}
+                  value={<RollingNumber cents={s.remainingCents} />}
                   tone={s.remainingCents < 0 ? "bad" : undefined}
                 />
               </div>

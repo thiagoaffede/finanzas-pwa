@@ -91,6 +91,17 @@ describe("repositorio (PGlite)", () => {
     await repo.updateAccount(db, acc.id, { archived: true });
   });
 
+  it("pagar una boleta es todo o nada: si falla el gasto, la boleta sigue pendiente", async () => {
+    const b = await repo.createBill(db, { provider: "OTRO", providerLabel: "Atómica", billingPeriod: "2026-11", dueDate: "2026-11-20", amountCents: 10_000_00, status: "pending", recurring: true });
+    // Una cuenta que no existe hace fallar el alta del movimiento (clave foránea).
+    await expect(repo.setBillPaid(db, b.id, true, TODAY, { accountId: crypto.randomUUID() })).rejects.toThrow();
+    const bills = (await repo.listBills(db, { from: "2026-11-01" })).filter((x) => x.providerLabel === "Atómica");
+    expect(bills).toHaveLength(1); // no se creó el del mes siguiente
+    expect(bills[0].status).toBe("pending");
+    expect((await repo.listTransactions(db, { month: "2026-11" })).some((t) => t.billId === b.id)).toBe(false);
+    await repo.deleteBill(db, b.id);
+  });
+
   it("transferencias: mueven saldo entre cuentas sin ser gasto ni ingreso", async () => {
     const banco = await repo.createAccount(db, { name: "Banco T", kind: "banco", balanceCents: 100_000_00 });
     const mp = await repo.createAccount(db, { name: "Billetera T", kind: "billetera", balanceCents: 10_000_00 });

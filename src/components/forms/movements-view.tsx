@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { SwipeRow } from "@/components/ui/swipe-row";
 import { IconTile } from "@/components/ui/grouped-list";
+import { LOAN_CATEGORY, isLoan } from "@/lib/labels";
 import { categoryStyle, TRANSFER_STYLE } from "@/lib/ui/category-style";
 import { toast } from "@/lib/ui/toast";
 import { shrinkImage } from "./document-upload";
@@ -41,8 +42,11 @@ export function MovementsView({
   filters = null,
   month,
   categoryHints,
+  pendingOwed,
 }: {
   categoryHints?: CategoryHints;
+  /** Lo que te deben de cualquier mes (sin filtros). */
+  pendingOwed?: TxView[];
   filters?: MovementFilters | null;
   month?: string;
   budgets?: BudgetHint[];
@@ -88,7 +92,11 @@ export function MovementsView({
     ...transfers.map((t) => ({ kind: "transfer" as const, date: t.date, t })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
-  const owed = rows.filter((r) => !r.isIncome && r.owedByName && r.owedCents > 0);
+  // Lo pendiente de cualquier mes (si viene) y lo de este mes que ya te devolvieron.
+  const owed = pendingOwed
+    ? [...pendingOwed.map((t) => ({ ...t, local: false })), ...rows.filter((r) => !r.isIncome && r.owedByName && r.owedCents > 0 && r.reimbursedCents >= r.owedCents)]
+    : rows.filter((r) => !r.isIncome && r.owedByName && r.owedCents > 0);
+  const owedTotal = owed.reduce((s, r) => s + Math.max(0, r.owedCents - r.reimbursedCents), 0);
   const net = rows.reduce((s, r) => s + (r.isIncome ? r.amountCents : -r.amountCents), 0);
 
   async function markReimbursed(id: string, cents: number) {
@@ -198,7 +206,7 @@ export function MovementsView({
                             <p className="text-[11px] text-ink-3">
                               <span className="num">{fmtDate(r.date)}</span>
                               {" · "}
-                              {r.isIncome ? (r.salaryPeriod ? "Sueldo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
+                              {r.isIncome ? (r.salaryPeriod ? "Sueldo" : isLoan(r.category) ? "Préstamo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
                               {r.installments > 1 ? ` ${r.installments}x` : ""}
                               {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
                               {r.local && " · pendiente de sincronizar"}
@@ -223,7 +231,7 @@ export function MovementsView({
           <CardHeader>
             <div>
               <CardTitle>Gastos a recuperar</CardTitle>
-              <CardDescription>No cuentan como gasto tuyo.</CardDescription>
+              <CardDescription>{owedTotal > 0 ? `Te deben ${formatARS(owedTotal)} en total. No cuenta como gasto tuyo.` : "No cuentan como gasto tuyo."}</CardDescription>
             </div>
           </CardHeader>
           {owed.length === 0 ? (
@@ -235,7 +243,7 @@ export function MovementsView({
                 return (
                   <li key={r.id} className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate">
-                      {r.owedByName} <span className="text-xs text-ink-3">· {r.description}</span>
+                      {r.owedByName} <span className="text-xs text-ink-3">· {r.description} · {r.date.slice(8, 10)}/{r.date.slice(5, 7)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <Badge tone={settled ? "good" : "accent"}>{settled ? "Devuelto" : formatARS(r.owedCents - r.reimbursedCents)}</Badge>
@@ -271,6 +279,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
   const [amount, setAmount] = useState(tx.amountCents);
   const [description, setDescription] = useState(tx.description);
   const [category, setCategory] = useState(tx.category);
+  const [loanIn, setLoanIn] = useState(isLoan(tx.category));
   const [date, setDate] = useState(tx.date);
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
   const [busy, setBusy] = useState(false);
@@ -282,7 +291,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
     const r = await send(`/api/transactions/${tx.id}`, "PATCH", {
       amountCents: amount,
       description: description.trim() || null,
-      ...(tx.isIncome ? {} : { category }),
+      ...(tx.isIncome ? (loanIn !== isLoan(tx.category) ? { category: loanIn ? LOAN_CATEGORY : "Ingresos" } : {}) : { category }),
       date,
       accountId: accountId || null,
     });
@@ -327,6 +336,15 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
             </Field>
           )}
         </div>
+        {tx.isIncome && !tx.salaryPeriod && (
+          <label className="flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              Es un préstamo
+              <span className="block text-[11px] text-ink-3">Suma a la cuenta, pero no cuenta como ingreso.</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={loanIn} onChange={(e) => setLoanIn(e.target.checked)} />
+          </label>
+        )}
         {!tx.isIncome && <TicketField txId={tx.id} documentId={tx.documentId ?? null} />}
         {accounts.length > 0 && (
           <Field label={tx.isIncome ? "Entró en" : "Salió de"}>

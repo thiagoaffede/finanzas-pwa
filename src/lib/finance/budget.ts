@@ -1,5 +1,6 @@
 import type { Cents, ISODate } from "@/types/finance";
 import { daysInMonth, monthOf, parseISODate } from "./dates";
+import { isLoan } from "@/lib/labels";
 
 /**
  * Presupuesto mensual por categoría.
@@ -36,11 +37,15 @@ export const isMultiCuota = (t: { paymentMethod?: string; installments?: number 
  * más las cuotas que vencen este mes (de compras de este mes o de antes).
  */
 export function budgetExpenses(
-  expenses: { category: string; amountCents: Cents; owedCents?: Cents; paymentMethod?: string; installments?: number; isIncome?: boolean }[],
+  expenses: { category: string; amountCents: Cents; owedCents?: Cents; paymentMethod?: string; installments?: number; isIncome?: boolean; billDueMonth?: string | null }[],
   monthCuotas: { category: string; amountCents: Cents; owedCents?: Cents }[],
+  /** Mes del presupuesto: una boleta que vencía un mes anterior y pagaste tarde es de aquel mes, no de este. */
+  month?: string,
 ) {
   return [
-    ...expenses.filter((e) => !e.isIncome && !isMultiCuota(e)).map(({ category, amountCents, owedCents }) => ({ category, amountCents, owedCents })),
+    ...expenses
+      .filter((e) => !e.isIncome && !isMultiCuota(e) && !isLoan(e.category) && !(month && e.billDueMonth && e.billDueMonth < month))
+      .map(({ category, amountCents, owedCents }) => ({ category, amountCents, owedCents })),
     ...monthCuotas,
   ];
 }

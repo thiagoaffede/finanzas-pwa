@@ -1,5 +1,6 @@
 import type { Cents, YearMonth } from "@/types/finance";
 import { addMonths, monthOf, monthRange } from "./dates";
+import { isLoan } from "@/lib/labels";
 
 /**
  * Reporte mensual: ingresos, gastos y ahorro, comparados con el mes anterior y con la inflación.
@@ -65,6 +66,8 @@ export function buildMonthlyReport(month: YearMonth, txs: ReportTx[], ipc: Map<s
   const exp = new Map<string, number>();
   const cat = new Map<string, Map<string, number>>();
   for (const t of txs) {
+    // Un préstamo (que te dan o que devolvés) no es ingreso ni gasto.
+    if (isLoan(t.category)) continue;
     const m = monthOf(t.date);
     if (t.isIncome) inc.set(m, (inc.get(m) ?? 0) + t.amountCents);
     else {

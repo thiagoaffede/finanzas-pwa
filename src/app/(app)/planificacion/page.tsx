@@ -6,9 +6,9 @@ import { Progress } from "@/components/ui/progress";
 import { ScenarioSimulator } from "@/components/forms/scenario-simulator";
 import { GoalEditor, NewGoalForm } from "@/components/forms/goals-manager";
 import { GoalContributions } from "@/components/forms/goal-contributions";
-import { monthLabel, PROVIDER_NAME } from "@/lib/labels";
+import { dateLabel, monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
-import { buildCashflowInput, buildDashboard, cashflowSummary } from "@/lib/dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday } from "@/lib/dashboard";
 import { availableBalance, loadFinanceContext, type FinanceContext } from "@/lib/data/context";
 import { addMonths, formatARS, formatPct, formatUSD, planGoal, priceVsInflation, todayAR } from "@/lib/finance";
 import { getUsdRate, usdToArs } from "@/lib/market/usd-rate";
@@ -90,6 +90,7 @@ export default async function PlanificacionPage() {
             monthlyContributionCents: g.monthlyContributionCents || undefined,
             monthlyMarginCents: marginInGoal,
           });
+          const perPay = goalPerPayday(ctx, g);
           return (
             <Card key={g.id}>
               <CardHeader>
@@ -125,6 +126,29 @@ export default async function PlanificacionPage() {
                 </div>
               </div>
               {plan.pctOfMargin !== null && <p className="mt-3 text-xs text-ink-3">Es el {formatPct(plan.pctOfMargin, 0)} de tu margen mensual.</p>}
+              {perPay && (
+                <div className={`mt-4 rounded-xl border p-3 text-sm ${perPay.tone === "bad" ? "border-bad/30 bg-bad-soft" : perPay.tone === "warn" ? "border-warn/30 bg-warn-soft" : "border-border"}`}>
+                  <p>
+                    Hasta el {dateLabel(g.targetDate!)} te {perPay.incomes.length === 1 ? "queda 1 cobro" : `quedan ${perPay.incomes.length} cobros`}. Para llegar, separá el{" "}
+                    <span className="num font-medium">{formatPct(Math.min(1, perPay.share), 0)}</span> de cada uno:
+                  </p>
+                  <ul className="mt-2 space-y-1">
+                    {perPay.perIncome.map((i) => (
+                      <li key={`${i.label}-${i.date}`} className="flex justify-between gap-2 text-xs">
+                        <span className="text-ink-2">
+                          {dateLabel(i.date).slice(0, 5)} · {i.label} ({formatARS(i.amountCents)})
+                        </span>
+                        <span className="num font-medium">{formatARS(i.saveCents)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-ink-2">
+                    {perPay.share >= 1
+                      ? `No alcanza: aunque separes todo, faltan ${formatARS(perPay.remainingCents - perPay.incomes.reduce((s, i) => s + i.amountCents, 0))}. Probá con otra fecha o un monto menor.`
+                      : `Te quedarían ${formatARS(perPay.leftCents)} para vivir hasta esa fecha: unos ${formatARS(perPay.leftPerMonthCents)} por mes.`}
+                  </p>
+                </div>
+              )}
               <GoalContributions goal={g} accounts={ctx.accounts} canSave={canSave} />
             </Card>
           );

@@ -1,6 +1,8 @@
-import type { YearMonth } from "@/types/finance";
+import type { ISODate, YearMonth } from "@/types/finance";
 import {
+  addDays,
   addMonths,
+  diffDays,
   calculateSafeFromBalance,
   calculateSafeToSpend,
   budgetExpenses,
@@ -24,8 +26,8 @@ import {
   type CashflowInput,
   type DueItem,
 } from "@/lib/finance";
-import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext } from "@/lib/data/context";
-import { monthLabel } from "@/lib/labels";
+import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext, type TxView } from "@/lib/data/context";
+import { isLoan, monthLabel } from "@/lib/labels";
 
 /** Arma los números del tablero a partir del contexto (base real o datos de ejemplo). */
 
@@ -83,6 +85,29 @@ function latestBillsTotal(ctx: FinanceContext): number {
   return [...latest.values()].reduce((s, b) => s + b.amountCents, 0);
 }
 
+/**
+ * Gastos fijos mensuales por categoría (la última boleta de cada uno): el piso de cada tope.
+ * Los servicios conocidos (luz, gas, internet) sin categoría van a "Servicios".
+ */
+export function fixedByCategory(ctx: Pick<FinanceContext, "bills">): Record<string, { cents: number; labels: string[] }> {
+  const latest = new Map<string, FinanceContext["bills"][number]>();
+  for (const b of ctx.bills) {
+    const monthly = b.provider === "OTRO" ? b.recurring && b.recurrenceMonths === 1 : b.recurrenceMonths <= 1;
+    if (!monthly) continue;
+    const cur = latest.get(b.series);
+    if (!cur || b.period > cur.period) latest.set(b.series, b);
+  }
+  const out: Record<string, { cents: number; labels: string[] }> = {};
+  for (const b of latest.values()) {
+    const cat = b.category ?? "Servicios";
+    if (isLoan(cat)) continue;
+    const e = (out[cat] ??= { cents: 0, labels: [] });
+    e.cents += b.amountCents;
+    e.labels.push(b.label);
+  }
+  return out;
+}
+
 /** Próximas apariciones (en la ventana, después de este mes) de los gastos fijos que se repiten cada 2 o más meses. */
 export function spacedRecurring(ctx: Pick<FinanceContext, "bills" | "month">, window: string[]) {
   const latest = new Map<string, FinanceContext["bills"][number]>();
@@ -120,13 +145,22 @@ export function pendingSalary(ctx: FinanceContext): { period: string; amountCent
   return null;
 }
 
+/**
+ * Si ya cargaste el aguinaldo: un ingreso que dice "aguinaldo" o "SAC", desde 20 días antes de la fecha
+ * estimada. Así no se cuenta dos veces (lo cargado y lo estimado).
+ */
+export function sacReceived(ctx: Pick<FinanceContext, "movements">, sacDate: ISODate) {
+  const from = addDays(sacDate, -20);
+  return ctx.movements.some((t) => t.isIncome && t.date >= from && /aguinaldo|\bsac\b/i.test(`${t.description ?? ""} ${t.category ?? ""}`));
+}
+
 /** Próximo cobro de sueldo (y aguinaldo si cae antes del siguiente sueldo). */
 export function nextIncome(ctx: FinanceContext) {
   const pay = payrollInput(ctx);
   // El cobro es por la tarde: el mismo día todavía cuenta como pendiente, salvo que ya lo hayas registrado.
   let salary = salaryPayment(ctx.month, pay);
   if (ctx.today > salary.date || salary.amountCents === 0 || salaryReceived(ctx, salary.accrualMonth)) salary = salaryPayment(addMonths(ctx.month, 1), pay);
-  const sac = [ctx.month, addMonths(ctx.month, 1)].map((m) => sacPayment(m, pay)).find((x) => x && x.date >= ctx.today) ?? null;
+  const sac = [ctx.month, addMonths(ctx.month, 1)].map((m) => sacPayment(m, pay)).find((x) => x && x.date >= ctx.today && !sacReceived(ctx, x.date)) ?? null;
   return { salary, sac, prorated: salary.days < 30 };
 }
 
@@ -199,7 +233,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
       // Aguinaldo (SAC) estimado: medio sueldo proporcional a los días trabajados del semestre.
       ...window
         .map((month) => ({ month, sac: sacPayment(month, pay) }))
-        .filter(({ month, sac }) => sac && (month > ctx.month || ctx.today <= sac.date))
+        .filter(({ month, sac }) => sac && (month > ctx.month || (ctx.today <= sac.date && !sacReceived(ctx, sac.date))))
         .map(({ month, sac }) => ({ month, kind: "income" as const, direction: "in" as const, label: "Aguinaldo (SAC)", amountCents: sac!.amountCents })),
     ],
   };
@@ -272,7 +306,7 @@ export function cashflowSummary(ctx: FinanceContext, proj: ReturnType<typeof pro
 export function moneyPlan(ctx: FinanceContext, netIncomeCents = ctx.netIncomeCents) {
   const spentByCategory: Record<string, number> = {};
   for (const t of ctx.transactions) {
-    if (t.isIncome || t.billId || isMultiCuota(t)) continue;
+    if (t.isIncome || t.billId || isMultiCuota(t) || isLoan(t.category)) continue;
     spentByCategory[t.category] = (spentByCategory[t.category] ?? 0) + t.amountCents - t.owedCents;
   }
   const ars = ctx.accounts.filter((a) => (a.currency ?? "ARS") === "ARS" && a.kind !== "tarjeta");
@@ -326,7 +360,7 @@ export function paydayAlert(ctx: FinanceContext): { title: string; body: string;
 
 /** Presupuesto del mes por categoría con lo gastado hasta hoy. */
 export function budgetSummary(ctx: FinanceContext) {
-  return computeBudgets(ctx.settings.budgets, budgetExpenses(ctx.transactions, ctx.monthCuotas), ctx.today);
+  return computeBudgets(ctx.settings.budgets, budgetExpenses(ctx.transactions, ctx.monthCuotas, ctx.month), ctx.today);
 }
 
 /**
@@ -336,7 +370,7 @@ export function budgetSummary(ctx: FinanceContext) {
 export function monthIncome(ctx: FinanceContext): { receivedCents: number; pendingSalary: { date: string; amountCents: number; late: boolean } | null; totalCents: number } {
   const usd = new Set(ctx.accounts.filter((a) => (a.currency ?? "ARS") === "USD").map((a) => a.id));
   const receivedCents = ctx.movements
-    .filter((t) => t.isIncome && monthOf(t.date) === ctx.month && !(t.accountId && usd.has(t.accountId)))
+    .filter((t) => t.isIncome && !isLoan(t.category) && monthOf(t.date) === ctx.month && !(t.accountId && usd.has(t.accountId)))
     .reduce((s, t) => s + t.amountCents, 0);
   const pay = salaryPayment(ctx.month, payrollInput(ctx));
   const pendingSalary = pay.amountCents > 0 && !salaryReceived(ctx, pay.accrualMonth) ? { date: pay.date, amountCents: pay.amountCents, late: pay.date < ctx.today } : null;
@@ -420,6 +454,8 @@ export function buildDashboard(ctx: FinanceContext) {
           obligations,
           goalContributionsCents: basis === "saldo" ? goalContributionsCents : 0,
           bufferCents: ctx.settings.bufferCents,
+          // El aguinaldo que cae antes del sueldo también es plata para llegar al cobro.
+          incomeBeforeCents: basis === "saldo" && next?.sac && next.sac.date <= next.salary.date ? next.sac.amountCents : 0,
         });
 
   return {
@@ -438,5 +474,60 @@ export function buildDashboard(ctx: FinanceContext) {
     basis,
     budget: budgetSummary(ctx),
     goalContributedCents,
+  };
+}
+
+/** Lo que te deben, agrupado por persona (lo más grande primero). */
+export function owedByPerson(rows: Pick<TxView, "id" | "date" | "description" | "owedByName" | "owedCents" | "reimbursedCents">[]) {
+  const by = new Map<string, { name: string; pendingCents: number; items: { id: string; date: string; description: string; pendingCents: number }[] }>();
+  for (const r of rows) {
+    const pending = r.owedCents - r.reimbursedCents;
+    if (pending <= 0) continue;
+    const name = r.owedByName?.trim() || "Alguien";
+    const key = name.toLowerCase();
+    const p = by.get(key) ?? by.set(key, { name, pendingCents: 0, items: [] }).get(key)!;
+    p.pendingCents += pending;
+    p.items.push({ id: r.id, date: r.date, description: r.description, pendingCents: pending });
+  }
+  return [...by.values()].sort((a, b) => b.pendingCents - a.pendingCents);
+}
+
+/** Cobros que faltan (sueldos y aguinaldos estimados) desde hoy hasta una fecha, inclusive. */
+export function incomesUntil(ctx: FinanceContext, until: ISODate) {
+  const pay = payrollInput(ctx);
+  const out: { date: ISODate; label: string; amountCents: number }[] = [];
+  if (ctx.netIncomeCents <= 0) return out;
+  for (let m = ctx.month; `${m}-01` <= until; m = addMonths(m, 1)) {
+    const p = salaryPayment(m, pay);
+    if (p.amountCents > 0 && p.date >= ctx.today && p.date <= until && !salaryReceived(ctx, p.accrualMonth)) out.push({ date: p.date, label: "Sueldo", amountCents: p.amountCents });
+    const sac = sacPayment(m, pay);
+    if (sac && sac.amountCents > 0 && sac.date >= ctx.today && sac.date <= until && !sacReceived(ctx, sac.date)) out.push({ date: sac.date, label: "Aguinaldo", amountCents: sac.amountCents });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Para un objetivo con fecha: cuánto separar de cada cobro que falta hasta esa fecha, y qué parte de
+ * lo que vas a cobrar representa. Más del 70 % es muy difícil (queda poco para vivir).
+ */
+export function goalPerPayday(ctx: FinanceContext, goal: { targetCents: number; savedCents: number; targetDate: ISODate | null; currency?: string | null }) {
+  if (!goal.targetDate || (goal.currency ?? "ARS") !== "ARS") return null;
+  const remainingCents = Math.max(0, goal.targetCents - goal.savedCents);
+  if (remainingCents === 0) return null;
+  const incomes = incomesUntil(ctx, goal.targetDate);
+  if (!incomes.length) return null;
+  const totalIncomeCents = incomes.reduce((s, i) => s + i.amountCents, 0);
+  const share = remainingCents / totalIncomeCents;
+  return {
+    remainingCents,
+    incomes,
+    share,
+    /** Lo que habría que separar de cada cobro, en proporción a lo que cobrás. */
+    perIncome: incomes.map((i) => ({ ...i, saveCents: Math.ceil(i.amountCents * Math.min(1, share)) })),
+    /** Para vivir por mes con lo que queda, hasta la fecha. */
+    leftPerMonthCents: Math.round(((totalIncomeCents - remainingCents) / Math.max(1, diffDays(ctx.today, goal.targetDate))) * 30.4),
+    /** Lo que queda para vivir de esos cobros si separás todo lo del objetivo. */
+    leftCents: totalIncomeCents - remainingCents,
+    tone: share > 0.7 ? ("bad" as const) : share > 0.5 ? ("warn" as const) : ("good" as const),
   };
 }

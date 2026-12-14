@@ -139,3 +139,34 @@ export function RentCalculator({
     </Card>
   );
 }
+
+/** "No alquilo por ahora": apaga el aviso del tablero que pide el contrato. */
+export function NoRentToggle({ initial, canSave }: { initial: boolean; canSave: boolean }) {
+  const router = useRouter();
+  const [on, setOn] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(next: boolean) {
+    setOn(next);
+    setError(null);
+    const r = await send("/api/settings", "PUT", { noRent: next });
+    if (!r.ok) {
+      setOn(!next);
+      setError(r.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <label className="flex items-center gap-3 rounded-2xl border border-glass/80 bg-glass/55 px-4 py-3 text-sm">
+      <span className="min-w-0 flex-1">
+        No alquilo por ahora
+        <span className="block text-[11px] text-ink-3">
+          {error ?? (on ? "No te pedimos el contrato. Cuando alquiles, cargalo abajo." : "Si no alquilás, activalo y el tablero deja de pedirte el contrato.")}
+        </span>
+      </span>
+      <input type="checkbox" role="switch" className="switch" checked={on} disabled={!canSave} onChange={(e) => toggle(e.target.checked)} />
+    </label>
+  );
+}

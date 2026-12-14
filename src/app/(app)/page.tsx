@@ -23,7 +23,7 @@ import { MonthCalendar } from "@/components/dashboard/month-calendar";
 import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
-import { buildDashboard, cashflowSummary, dueItems, moneyPlan } from "@/lib/dashboard";
+import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson, goalPerPayday } from "@/lib/dashboard";
 import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -159,6 +159,14 @@ export default async function DashboardPage() {
           href: "/planificacion",
         }]
       : []),
+    // Lo que te deben (de cualquier mes), una línea por persona.
+    ...owedByPerson(ctx.pendingOwed).map((p) => ({
+      id: `owed-${p.name.toLowerCase()}`,
+      tone: "accent" as const,
+      title: `${p.name} te debe ${formatARS(p.pendingCents)}`,
+      text: p.items.map((i) => `${i.description} (${dateLabel(i.date).slice(0, 5)})`).join(" · "),
+      href: "/movimientos",
+    })),
     ...(backupDue
       ? [{
           id: "backup",
@@ -233,6 +241,16 @@ export default async function DashboardPage() {
                     </span>
                   </div>
                   <Progress value={g.savedCents / g.targetCents} />
+                  {(() => {
+                    const pp = goalPerPayday(ctx, g);
+                    return pp ? (
+                      <p className={`mt-1.5 text-xs ${pp.tone === "bad" ? "text-bad" : pp.tone === "warn" ? "text-warn" : "text-ink-3"}`}>
+                        {pp.share >= 1
+                          ? `No llegás al ${dateLabel(g.targetDate!).slice(0, 5)} ni separando todo lo que cobrás`
+                          : `Separá el ${formatPct(pp.share, 0)} de cada cobro hasta el ${dateLabel(g.targetDate!).slice(0, 5)} · te quedan ${formatARS(pp.leftPerMonthCents)} por mes para vivir`}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               ))}
               {d.goals.length > 3 && (
@@ -254,7 +272,7 @@ export default async function DashboardPage() {
                 {d.basis === "sueldo"
                   ? `Quedan ${s.daysLeft} días en el mes`
                   : d.nextIncome
-                    ? `Con la plata que tenés hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
+                    ? `Con la plata que tenés${s.incomeBeforeCents && d.nextIncome.sac ? ` más el aguinaldo del ${dateLabel(d.nextIncome.sac.date).slice(0, 5)} (${formatARS(s.incomeBeforeCents)})` : ""} hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
                     : `Con la plata que tenés, hasta fin de mes (${s.daysLeft} días)`}
               </CardDescription>
             </div>
@@ -294,8 +312,8 @@ export default async function DashboardPage() {
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
-                    value={<RollingNumber cents={s.netIncomeCents} />}
-                    hint="en tus cuentas"
+                    value={<RollingNumber cents={s.netIncomeCents + (s.incomeBeforeCents ?? 0)} />}
+                    hint={s.incomeBeforeCents ? `${formatARS(s.netIncomeCents)} en cuentas + aguinaldo` : "en tus cuentas"}
                   />
                 ) : (
                   <Stat

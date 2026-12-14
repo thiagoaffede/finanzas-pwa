@@ -54,6 +54,8 @@ export interface AppSettings {
   planSplit: PlanSplit | null;
   /** Avisos del tablero que descartaste: clave del aviso → día en que lo descartaste. */
   dismissedAlerts: Record<string, ISODate>;
+  /** No alquilás (por ahora): no se pide el contrato de alquiler. */
+  noRent: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moodleSync: null,
   moodleSnapshotAt: null,
   dismissedAlerts: {},
+  noRent: false,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {
@@ -470,6 +473,23 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(s.transactions.date), desc(s.transactions.createdAt))
     .limit(opts.limit ?? 1000);
+}
+
+/** Mes de vencimiento (YYYY-MM) de cada boleta pedida. */
+export async function billDueMonths(db: Db, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const rows = await db.select({ id: s.bills.id, dueDate: s.bills.dueDate }).from(s.bills).where(inArray(s.bills.id, ids));
+  return new Map(rows.map((r) => [r.id, r.dueDate.slice(0, 7)]));
+}
+
+/** Gastos que alguien te debe (todo o parte) y todavía no te devolvió, de cualquier mes. */
+export async function listPendingOwed(db: Db, limit = 200) {
+  return db
+    .select()
+    .from(s.transactions)
+    .where(and(eq(s.transactions.isIncome, false), sql`${s.transactions.owedCents} > ${s.transactions.reimbursedCents}`))
+    .orderBy(desc(s.transactions.date))
+    .limit(limit);
 }
 
 /** Detalle y categoría de los gastos del último año (para sugerir la categoría de los nuevos). */

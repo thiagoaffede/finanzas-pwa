@@ -30,7 +30,7 @@ import { dateLabel, monthLabel } from "@/lib/labels";
 import { getDb, hasDatabase } from "@/lib/db";
 import { listCourses, listEvents, listSessions, listTasks } from "@/lib/data/study";
 import { demoStudy } from "@/lib/study/demo";
-import { buildAgenda, sortAlerts, studyAlerts, studyOverview, todayTitle, type HomeAlert } from "@/lib/home";
+import { buildAgenda, sortAlerts, studyAlerts, studyOverview, todayTitle, visibleAlerts, type HomeAlert } from "@/lib/home";
 import type { StudyCourse, StudyEvent, StudySession, StudyTask } from "@/lib/study/types";
 import type { ISODate } from "@/types/finance";
 
@@ -128,17 +128,19 @@ export default async function DashboardPage() {
   // Para revisar: plata y estudio en una sola lista, lo urgente primero.
   const alerts: HomeAlert[] = [
     ...studyAlerts(overview, study.events, study.tasks, ctx.today),
-    ...d.anomalies.map((a) => ({ id: `anom-${a.label}`, tone: "warn" as const, title: `${a.label} viene alta`, text: a.reason })),
+    ...d.anomalies.map((a) => ({ id: `anom-${a.label}`, dismissKey: `anom-${a.label}-${ctx.month}`, tone: "warn" as const, title: `${a.label} viene alta`, text: a.reason })),
     ...d.budget.rows
       .filter((r) => r.status !== "ok")
       .map((r) => ({
         id: `budget-${r.category}`,
+        // Descartado vale para este mes y este nivel: si pasás del 80 % al 100 %, vuelve.
+        dismissKey: `budget-${r.category}-${ctx.month}-${r.status}`,
         tone: r.status === "over" ? ("bad" as const) : ("warn" as const),
         title: r.status === "over" ? `Te pasaste en ${r.category}` : `${r.category}: ${Math.round(r.pct * 100)} % del presupuesto`,
         text: `${formatARS(r.spentCents)} de ${formatARS(r.limitCents)}${r.remainingCents > 0 ? ` · quedan ${formatARS(r.remainingCents)}` : ""}`,
         href: "/presupuesto",
       })),
-    ...(planTip ? [{ id: "plan", tone: planTip.tone === "bad" ? ("bad" as const) : ("warn" as const), title: planTip.title, text: planTip.text, href: "/plan" }] : []),
+    ...(planTip ? [{ id: "plan", dismissKey: `plan-${ctx.month}|${planTip.title}`, tone: planTip.tone === "bad" ? ("bad" as const) : ("warn" as const), title: planTip.title, text: planTip.text, href: "/plan" }] : []),
     ...(d.nextRent
       ? [{
           id: "rent",
@@ -167,7 +169,10 @@ export default async function DashboardPage() {
         }]
       : []),
   ];
-  const sortedAlerts = sortAlerts(alerts);
+  // Los que descartaste no se muestran, salvo que cambien (otro mes, otro monto, otra fecha).
+  const canDismiss = !ctx.demo && hasDatabase();
+  const shownAlerts = canDismiss ? visibleAlerts(alerts, ctx.settings.dismissedAlerts ?? {}) : { alerts, hidden: 0 };
+  const sortedAlerts = sortAlerts(shownAlerts.alerts);
 
   return (
     <div className="space-y-6">
@@ -375,7 +380,7 @@ export default async function DashboardPage() {
 
           <StudyToday overview={overview} courses={courseOpts} today={ctx.today} canSave={!ctx.demo && hasDatabase()} />
 
-          <TodoPanel days={agenda} alerts={sortedAlerts} today={ctx.today} laterCount={laterDue.length} laterCents={laterCents} />
+          <TodoPanel days={agenda} alerts={sortedAlerts} hiddenAlerts={shownAlerts.hidden} canDismiss={canDismiss} today={ctx.today} laterCount={laterDue.length} laterCents={laterCents} />
         </div>
       </div>
 

@@ -12,6 +12,7 @@ import { send } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 import type { PlanDay } from "@/lib/study/organizer";
 import { EVENT_KIND_LABEL, type StudyTask } from "@/lib/study/types";
+import { classHours } from "@/lib/study/career";
 import type { ISODate } from "@/types/finance";
 import { minutesLabel, shortDate } from "../format";
 import { TaskRow, useNames, type CourseOpt } from "./tasks";
@@ -88,7 +89,7 @@ function DayCard({ day, courses, today, canSave }: { day: PlanDay; courses: Cour
   const [error, setError] = useState<string | null>(null);
   const isToday = day.date === today;
   const past = day.date < today;
-  const empty = !day.events.length && !day.targets.length && !day.tasks.length;
+  const empty = !day.events.length && !day.targets.length && !day.tasks.length && !day.classes.length;
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -110,6 +111,23 @@ function DayCard({ day, courses, today, canSave }: { day: PlanDay; courses: Cour
         </h3>
         {day.minutes > 0 && <span className="text-[11px] text-ink-3">{minutesLabel(day.minutes)} estudiados</span>}
       </div>
+      {day.classes.length > 0 && (
+        <ul className="mb-2 space-y-1">
+          {day.classes.map((k) => (
+            <li key={k.id} className="flex items-start gap-1.5 text-xs" title={k.place ?? undefined}>
+              <Badge tone="neutral" className="shrink-0">Clase</Badge>
+              <span className="min-w-0 break-words">
+                {k.title}
+                <span className="text-ink-3">
+                  {" "}
+                  · {classHours(k)}
+                  {k.place && ` · ${k.place}`}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {day.events.length > 0 && (
         <ul className="mb-2 space-y-1">
           {day.events.map((e) => (

@@ -2,6 +2,7 @@ import type { ISODate } from "@/types/finance";
 import { addDays, diffDays, monthOf, type DueItem } from "@/lib/finance";
 import { coursePace, nextExam, studyStreak, weekStart, type CoursePace, type PaceState } from "@/lib/study/pace";
 import { groupTasks, taskDay } from "@/lib/study/organizer";
+import { CLASS_KIND_LABEL, classHours, classesOn, type StudyClass } from "@/lib/study/career";
 import type { StudyCourse, StudyEvent, StudySession, StudyTask } from "@/lib/study/types";
 
 /**
@@ -74,6 +75,8 @@ export interface AgendaInput {
   rentChange?: { date: ISODate; increasePct: number } | null;
   events: StudyEvent[];
   tasks: StudyTask[];
+  /** Clases semanales de cursada. */
+  classes?: StudyClass[];
 }
 
 /** "18:00" → "18 h" */
@@ -152,6 +155,12 @@ export function buildAgenda(input: AgendaInput): AgendaDay[] {
       const clash = e.kind === "consulta" && clashKeys.has(`${e.date} ${e.time}`);
       const badge = clash ? { text: "Se pisa con otra", tone: "warn" as const } : e.kind === "tramite" ? { text: "Trámite", tone: "accent" as const } : undefined;
       push(e.date, { id: `ev-${e.id}`, side: "estudio", label: e.title, right: time, badge, href: "/estudio", order: 4 });
+    }
+  }
+
+  for (let d = today; d <= last; d = addDays(d, 1)) {
+    for (const k of classesOn(input.classes ?? [], d)) {
+      push(d, { id: `class-${k.id}-${d}`, side: "estudio", label: k.title, right: classHours(k), badge: { text: CLASS_KIND_LABEL[k.kind], tone: "neutral" }, href: "/estudio/carrera", order: 3.5 });
     }
   }
 

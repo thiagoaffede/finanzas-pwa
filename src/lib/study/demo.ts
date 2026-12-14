@@ -1,3 +1,4 @@
+import type { StudyClass } from "./career";
 import type { ISODate } from "@/types/finance";
 import { addDays } from "@/lib/finance/dates";
 import { STUDY_TEMPLATES } from "./templates";
@@ -62,5 +63,9 @@ export function demoStudy(today: ISODate) {
     { id: "demo-t3", courseId: null, blockId: null, title: "Inscribirme al examen", dueDate: addDays(today, 10), plannedDate: null, important: true, done: false, doneOn: null },
     { id: "demo-t4", courseId: "demo-c0", blockId: null, title: "Repasar planilla de errores", dueDate: null, plannedDate: addDays(today, -1), important: false, done: true, doneOn: addDays(today, -1) },
   ];
-  return { courses, events, sessions, mistakes, notes, tasks, spend: [{ date: addDays(today, -4), amountCents: 1_250_000, description: "Fotocopias cuadernillo" }] };
+  // Horario de ejemplo: el de Matemática Aplicada (comisión 1) del 1er cuatrimestre 2026.
+  const classes: StudyClass[] = [
+    { id: "demo-k1", subjectCode: "8121", title: "Matemática Aplicada T", kind: "teorico_practica", weekday: 5, startTime: "18:00", endTime: "22:00", place: "Aula 1 (Agronomía)", startsOn: null, endsOn: null, notes: null },
+  ];
+  return { courses, events, sessions, mistakes, notes, tasks, classes, spend: [{ date: addDays(today, -4), amountCents: 1_250_000, description: "Fotocopias cuadernillo" }] };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadDemo, type FinanceContext } from "@/lib/data/context";
-import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson } from "./dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson, fixedByCategory } from "./dashboard";
 import { projectCashflow } from "@/lib/finance";
 
 /** Caso real: entró a trabajar el 18/11, cobra el 3.er día hábil. */
@@ -191,5 +191,28 @@ describe("te deben", () => {
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ name: "Valentino", pendingCents: 53_200_00 });
     expect(r[0].items.map((i) => i.id)).toEqual(["1", "3"]);
+  });
+});
+
+describe("gastos fijos por categoría", () => {
+  const bill = (id: string, label: string, period: string, amountCents: number, category: string | null, extra: object = {}) => ({
+    id, provider: "OTRO" as const, period, dueDate: `${period}-10`, amountCents, paid: false, label, recurring: true, series: `OTRO:${label.toLowerCase()}`, recurrenceMonths: 1, category, ...extra,
+  });
+  it("toma la última boleta de cada gasto fijo mensual y deja afuera sueltos y préstamos", () => {
+    const f = fixedByCategory({
+      bills: [
+        bill("1", "Gimnasio", "2026-12", 50_000_00, "Deporte"),
+        bill("2", "Internet", "2026-12", 35_000_00, "Servicios"),
+        bill("3", "Internet", "2027-01", 35_180_00, "Servicios"),
+        bill("4", "Linea Movil", "2027-01", 14_000_00, "Servicios"),
+        bill("5", "Nafta", "2026-12", 6_000_00, "Traslados", { recurring: false }),
+        bill("6", "Prestamo", "2026-12", 55_000_00, "Préstamos"),
+        { ...bill("7", "EDES (luz)", "2026-12", 20_000_00, null), provider: "EDES" as const, series: "EDES", recurring: false },
+      ],
+    });
+    expect(f.Deporte).toEqual({ cents: 50_000_00, labels: ["Gimnasio"] });
+    expect(f.Servicios.cents).toBe(35_180_00 + 14_000_00 + 20_000_00);
+    expect(f.Traslados).toBeUndefined();
+    expect(f["Préstamos"]).toBeUndefined();
   });
 });

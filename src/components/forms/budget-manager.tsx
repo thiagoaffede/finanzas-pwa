@@ -38,7 +38,10 @@ export function BudgetManager({
   canSave,
   daysLeft,
   income,
+  fixed = {},
 }: {
+  /** Gastos fijos mensuales por categoría: el tope no debería ser menor. */
+  fixed?: Record<string, { cents: number; labels: string[] }>;
   rows: BudgetRow[];
   unbudgeted: { category: string; spentCents: number }[];
   limits: Record<string, number>;
@@ -55,6 +58,19 @@ export function BudgetManager({
   const totalPct = totalLimit ? totalSpent / totalLimit : 0;
   const hasIncome = income.totalCents > 0 && income.availableCents > 0;
   const mismatch = hasIncome && rows.length > 0 && !fitsIncome(totalLimit, income.availableCents);
+  // Topes que ni siquiera cubren lo fijo de esa categoría (p. ej. Deporte $ 19.000 con gimnasio de $ 50.000).
+  const short = Object.entries(fixed).filter(([c, f]) => limits[c] !== undefined && limits[c] > 0 && limits[c] < f.cents);
+
+  async function coverFixed() {
+    setBusy(true);
+    setError(null);
+    const next = { ...limits };
+    for (const [c, f] of short) next[c] = Math.ceil(f.cents / 100_000) * 100_000;
+    const r = await send("/api/settings", "PUT", { budgets: next });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    router.refresh();
+  }
 
   async function adjust() {
     setBusy(true);
@@ -109,6 +125,20 @@ export function BudgetManager({
         </div>
       )}
 
+      {short.length > 0 && (
+        <div className="mb-5 rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm">
+          <p>
+            {short.length === 1 ? "Este tope no alcanza" : "Estos topes no alcanzan"} ni para tus gastos fijos:{" "}
+            {short.map(([c, f]) => `${c} (${f.labels.join(" + ")}: ${formatARS(f.cents)}, tope ${formatARS(limits[c])})`).join("; ")}. Te vas a pasar aunque gastes lo previsto.
+          </p>
+          {canSave && (
+            <Button className="mt-3" size="sm" variant="outline" disabled={busy} onClick={coverFixed}>
+              Subirlos hasta cubrir lo fijo
+            </Button>
+          )}
+        </div>
+      )}
+
       {rows.length > 0 && (
         <>
           <Progress value={totalPct} tone={totalPct > 1 ? "bad" : totalPct >= 0.8 ? "warn" : "accent"} className="mb-5 h-2.5" />
@@ -152,12 +182,24 @@ export function BudgetManager({
         </div>
       )}
 
-      {editing && <BudgetEditor availableCents={hasIncome ? income.availableCents : 0} limits={limits} spent={Object.fromEntries([...rows.map((r) => [r.category, r.spentCents]), ...unbudgeted.map((u) => [u.category, u.spentCents])])} onClose={() => setEditing(false)} />}
+      {editing && <BudgetEditor fixed={fixed} availableCents={hasIncome ? income.availableCents : 0} limits={limits} spent={Object.fromEntries([...rows.map((r) => [r.category, r.spentCents]), ...unbudgeted.map((u) => [u.category, u.spentCents])])} onClose={() => setEditing(false)} />}
     </Card>
   );
 }
 
-function BudgetEditor({ limits, spent, availableCents, onClose }: { limits: Record<string, number>; spent: Record<string, number>; availableCents: number; onClose: () => void }) {
+function BudgetEditor({
+  limits,
+  spent,
+  availableCents,
+  fixed,
+  onClose,
+}: {
+  limits: Record<string, number>;
+  spent: Record<string, number>;
+  availableCents: number;
+  fixed: Record<string, { cents: number; labels: string[] }>;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const cats = [...new Set([...CATEGORIES.filter((c) => c !== "Otros"), ...Object.keys(limits), ...Object.keys(spent), "Otros"])].filter((c) => !isLoan(c));
   const [values, setValues] = useState<Record<string, number>>(() => Object.fromEntries(cats.map((c) => [c, limits[c] ?? 0])));
@@ -184,6 +226,11 @@ function BudgetEditor({ limits, spent, availableCents, onClose }: { limits: Reco
             <div className="min-w-0">
               <p className="truncate text-sm">{c}</p>
               {spent[c] ? <p className="text-[11px] text-ink-3">Este mes: {formatARS(spent[c])}</p> : null}
+              {fixed[c] ? (
+                <p className={`text-[11px] ${values[c] > 0 && values[c] < fixed[c].cents ? "text-bad" : "text-ink-3"}`}>
+                  Fijo: {formatARS(fixed[c].cents)} ({fixed[c].labels.join(" + ")})
+                </p>
+              ) : null}
             </div>
             <MoneyInput valueCents={values[c]} onChange={(v) => setValues((x) => ({ ...x, [c]: v }))} />
           </div>

@@ -478,6 +478,42 @@ export const studyTasks = pgTable(
   (t) => [index("study_tasks_planned_idx").on(t.plannedDate), index("study_tasks_due_idx").on(t.dueDate)],
 );
 
+/** Estado de cada materia del plan de la carrera (código del plan → estado). */
+export const studySubjects = pgTable("study_subjects", {
+  code: text("code").primaryKey(),
+  /** pendiente · cursando · cursada · aprobada */
+  status: text("status").notNull().default("pendiente"),
+  /** Cuándo la cursás o cursaste, p. ej. "2027-1C". */
+  term: text("term"),
+  /** Nota del final (1 a 10). */
+  grade: integer("grade"),
+  notes: text("notes"),
+  ...timestamps,
+});
+
+/** Clases semanales de cursada (se repiten el mismo día y horario dentro del cuatrimestre). */
+export const studyClasses = pgTable(
+  "study_classes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Código de la materia en el plan (si es del plan). */
+    subjectCode: text("subject_code"),
+    title: text("title").notNull(),
+    /** teoria · practica · teorico_practica · laboratorio · consulta */
+    kind: text("kind").notNull().default("teorico_practica"),
+    /** Lunes = 1 … domingo = 7. */
+    weekday: integer("weekday").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    place: text("place"),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("study_classes_weekday_idx").on(t.weekday)],
+);
+
 // ─── Hogar: compras del mes, mudanza y precios ──────────────────────────────
 /** Catálogo de productos de la casa (lo que comprás seguido y lo que necesitás para la mudanza). */
 export const homeProducts = pgTable(

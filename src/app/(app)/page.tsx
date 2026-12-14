@@ -31,10 +31,11 @@ import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
 import { getDb, hasDatabase } from "@/lib/db";
-import { listCourses, listEvents, listSessions, listTasks } from "@/lib/data/study";
+import { listClasses, listCourses, listEvents, listSessions, listTasks } from "@/lib/data/study";
 import { demoStudy } from "@/lib/study/demo";
 import { buildAgenda, sortAlerts, studyAlerts, studyOverview, todayTitle, visibleAlerts, type HomeAlert } from "@/lib/home";
 import type { StudyCourse, StudyEvent, StudySession, StudyTask } from "@/lib/study/types";
+import type { StudyClass } from "@/lib/study/career";
 import type { ISODate } from "@/types/finance";
 
 export const dynamic = "force-dynamic";
@@ -53,27 +54,28 @@ const INCOME_HINT = {
   "sin datos": "cargalo en Configuración",
 } as const;
 
-type StudySlice = { courses: StudyCourse[]; events: StudyEvent[]; tasks: StudyTask[]; sessions: StudySession[] };
+type StudySlice = { courses: StudyCourse[]; events: StudyEvent[]; tasks: StudyTask[]; sessions: StudySession[]; classes: StudyClass[] };
 
 /** Lo de estudio que usa el tablero. Si falla (por ejemplo, falta una migración), el tablero de plata sigue andando. */
 async function loadStudySlice(today: ISODate, demo: boolean): Promise<StudySlice> {
   if (demo || !hasDatabase()) {
     const s = demoStudy(today);
-    return { courses: s.courses, events: onAgenda(s.events), tasks: s.tasks, sessions: s.sessions };
+    return { courses: s.courses, events: onAgenda(s.events), tasks: s.tasks, sessions: s.sessions, classes: s.classes };
   }
   try {
     const db = getDb();
-    const [courses, events, tasks, sessions] = await Promise.all([
+    const [courses, events, tasks, sessions, classes] = await Promise.all([
       listCourses(db),
       listEvents(db, { from: addDays(today, -60) }),
       listTasks(db, today),
       listSessions(db, addDays(today, -14)),
+      listClasses(db, today).catch(() => []),
     ]);
     // Solo los exámenes y consultas a los que vas (más los plazos): lo demás no llena el tablero.
-    return { courses, events: onAgenda(events), tasks, sessions };
+    return { courses, events: onAgenda(events), tasks, sessions, classes };
   } catch (e) {
     console.error("[tablero] no se pudo leer Estudio", e);
-    return { courses: [], events: [], tasks: [], sessions: [] };
+    return { courses: [], events: [], tasks: [], sessions: [], classes: [] };
   }
 }
 
@@ -122,6 +124,7 @@ export default async function DashboardPage() {
     rentChange: d.nextRent ? { date: d.nextRent.date, increasePct: d.nextRent.increasePct } : null,
     events: study.events,
     tasks: study.tasks,
+    classes: study.classes,
   });
   // El calendario marca lo mismo, pero para los próximos dos meses.
   const calendar = buildAgenda({

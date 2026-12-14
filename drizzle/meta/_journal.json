@@ -120,6 +120,13 @@
       "when": 1797270923083,
       "tag": "0016_product_image",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797276237534,
+      "tag": "0017_career",
+      "breakpoints": true
     }
   ]
 }

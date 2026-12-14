@@ -36,6 +36,8 @@ export const BACKUP_TABLES = {
   studyMistakes: s.studyMistakes,
   studyNotes: s.studyNotes,
   studyTasks: s.studyTasks,
+  studySubjects: s.studySubjects,
+  studyClasses: s.studyClasses,
   homeProducts: s.homeProducts,
   homePrices: s.homePrices,
   homeLists: s.homeLists,

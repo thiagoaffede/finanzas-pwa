@@ -17,6 +17,7 @@ import { AREA_LABEL, STORE_LABEL, STORES, type HomeList, type HomeListItem, type
 import type { ISODate } from "@/types/finance";
 import { dm, money, qtyLabel } from "./format";
 import { ProductDialog } from "./product-dialog";
+import { QuickAdd } from "./quick-add";
 
 export interface AccountOpt {
   id: string;
@@ -27,12 +28,10 @@ export interface AccountOpt {
 export function MonthList({ list, products, accounts, today, canSave, spentCents }: { list: HomeList; products: HomeProduct[]; accounts: AccountOpt[]; today: ISODate; canSave: boolean; spentCents: number }) {
   const router = useRouter();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const [text, setText] = useState("");
   const [newProduct, setNewProduct] = useState<string | null>(null);
   const [edit, setEdit] = useState<HomeProduct | null>(null);
   const [checkout, setCheckout] = useState(false);
   const [budgetEdit, setBudgetEdit] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const open = list.items.filter((i) => i.status !== "comprado");
   const cart = open.filter((i) => i.status === "carrito");
@@ -42,26 +41,6 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
   const cmp = compareCart(open.map((i) => ({ qty: i.qty, product: productOf(i) })));
   const linked = open.filter((i) => productOf(i)).length;
   const over = list.budgetCents != null && estimate + spentCents > list.budgetCents;
-  const inList = new Set(list.items.map((i) => i.productId));
-  const suggestions = products.filter((p) => !inList.has(p.id));
-
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    const name = text.trim();
-    if (!name) return;
-    const match = products.find((p) => p.name.toLowerCase() === name.toLowerCase());
-    if (!match) return setNewProduct(name);
-    if (inList.has(match.id) && open.some((i) => i.productId === match.id)) {
-      setText("");
-      return toast("Ya está en la lista", "info");
-    }
-    setBusy(true);
-    const r = await send(`/api/home/lists/${list.id}/items`, "POST", { productId: match.id, name: match.name, qty: match.usualQty });
-    setBusy(false);
-    if (!r.ok) return toast(r.error, "bad");
-    setText("");
-    router.refresh();
-  }
 
   async function patch(i: HomeListItem, body: Record<string, unknown>) {
     const r = await send(`/api/home/items/${i.id}`, "PATCH", body);
@@ -88,28 +67,7 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
           </p>
         </div>
 
-        {canSave && (
-          <form onSubmit={add} className="mb-4">
-            <label className="flex h-14 items-center gap-3 rounded-2xl border border-glass/80 bg-glass/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-glass/80 focus-within:ring-4 focus-within:ring-ink/[0.05]">
-              <Plus className="h-5 w-5 shrink-0 text-ink-2" strokeWidth={1.7} />
-              <input
-                list="home-products"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Agregar producto, Enter"
-                className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-3"
-                aria-label="Agregar producto a la lista"
-              />
-              {busy && <Loader2 className="h-4 w-4 animate-spin text-ink-3" />}
-              <datalist id="home-products">
-                {suggestions.map((p) => (
-                  <option key={p.id} value={p.name} />
-                ))}
-              </datalist>
-            </label>
-            <p className="mt-1.5 px-1 text-xs text-ink-3">Si no está en tus productos, lo creás y lo buscás en los súper.</p>
-          </form>
-        )}
+        {canSave && <QuickAdd list={list} products={products} onManual={setNewProduct} />}
 
         <CollapsibleSection title="Para comprar" count={open.length} open>
           {open.length === 0 ? (
@@ -208,7 +166,7 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
         </div>
       </aside>
 
-      {newProduct != null && <ProductDialog initialName={newProduct} addToMonth onClose={() => (setNewProduct(null), setText(""))} />}
+      {newProduct != null && <ProductDialog initialName={newProduct} addToMonth onClose={() => setNewProduct(null)} />}
       {edit && <ProductDialog product={edit} onClose={() => setEdit(null)} />}
       {checkout && <CheckoutDialog list={list} items={cart} productOf={productOf} accounts={accounts} today={today} onClose={() => setCheckout(false)} />}
       {budgetEdit && <BudgetDialog list={list} onClose={() => setBudgetEdit(false)} />}

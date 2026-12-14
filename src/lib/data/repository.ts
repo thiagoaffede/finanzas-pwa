@@ -52,6 +52,8 @@ export interface AppSettings {
   moodleSnapshotAt: string | null;
   /** Reparto del sueldo entre gastos necesarios, libres y ahorro (null = 55/25/20). */
   planSplit: PlanSplit | null;
+  /** Avisos del tablero que descartaste: clave del aviso → día en que lo descartaste. */
+  dismissedAlerts: Record<string, ISODate>;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moodleIcalUrl: null,
   moodleSync: null,
   moodleSnapshotAt: null,
+  dismissedAlerts: {},
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

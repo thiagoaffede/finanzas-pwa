@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgenda, consultaClashes, sortAlerts, studyAlerts, studyOverview, todayTitle } from "./home";
+import { alertKey, buildAgenda, consultaClashes, pruneDismissed, sortAlerts, studyAlerts, studyOverview, todayTitle, visibleAlerts, type HomeAlert } from "./home";
 import type { StudyBlock, StudyCourse, StudyEvent, StudyTask } from "./study/types";
 
 const TODAY = "2026-11-30"; // lunes
@@ -131,5 +131,32 @@ describe("resumen de estudio", () => {
 
   it("título del día", () => {
     expect(todayTitle(TODAY)).toBe("Lunes 30 de noviembre");
+  });
+});
+
+describe("avisos descartados", () => {
+  const a = (id: string, title: string, dismissKey?: string): HomeAlert => ({ id, tone: "warn", title, text: "", dismissKey });
+
+  it("oculta lo descartado y cuenta cuántos quedaron ocultos", () => {
+    const list = [a("rent", "Aumento el 1/1"), a("backup", "Tu último backup es del 1/11")];
+    const r = visibleAlerts(list, { [alertKey(list[0])]: "2026-12-14" });
+    expect(r.alerts.map((x) => x.id)).toEqual(["backup"]);
+    expect(r.hidden).toBe(1);
+  });
+
+  it("si el aviso cambia (otro título), vuelve a aparecer", () => {
+    const dismissed = { [alertKey(a("rent", "Aumento el 1/1"))]: "2026-12-14" };
+    expect(visibleAlerts([a("rent", "Aumento el 1/4")], dismissed).hidden).toBe(0);
+  });
+
+  it("con dismissKey, el título puede cambiar sin que vuelva", () => {
+    const k = "budget-Super-2026-12-warn";
+    const dismissed = { [k]: "2026-12-14" };
+    expect(visibleAlerts([a("budget-Super", "Super: 85 % del presupuesto", k)], dismissed).hidden).toBe(1);
+    expect(visibleAlerts([a("budget-Super", "Te pasaste en Super", "budget-Super-2026-12-over")], dismissed).hidden).toBe(0);
+  });
+
+  it("olvida los descartes de hace más de 90 días", () => {
+    expect(pruneDismissed({ viejo: "2026-08-01", nuevo: "2026-12-01" }, "2026-12-14")).toEqual({ nuevo: "2026-12-01" });
   });
 });

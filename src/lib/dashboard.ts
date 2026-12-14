@@ -84,6 +84,29 @@ function latestBillsTotal(ctx: FinanceContext): number {
   return [...latest.values()].reduce((s, b) => s + b.amountCents, 0);
 }
 
+/**
+ * Gastos fijos mensuales por categoría (la última boleta de cada uno): el piso de cada tope.
+ * Los servicios conocidos (luz, gas, internet) sin categoría van a "Servicios".
+ */
+export function fixedByCategory(ctx: Pick<FinanceContext, "bills">): Record<string, { cents: number; labels: string[] }> {
+  const latest = new Map<string, FinanceContext["bills"][number]>();
+  for (const b of ctx.bills) {
+    const monthly = b.provider === "OTRO" ? b.recurring && b.recurrenceMonths === 1 : b.recurrenceMonths <= 1;
+    if (!monthly) continue;
+    const cur = latest.get(b.series);
+    if (!cur || b.period > cur.period) latest.set(b.series, b);
+  }
+  const out: Record<string, { cents: number; labels: string[] }> = {};
+  for (const b of latest.values()) {
+    const cat = b.category ?? "Servicios";
+    if (isLoan(cat)) continue;
+    const e = (out[cat] ??= { cents: 0, labels: [] });
+    e.cents += b.amountCents;
+    e.labels.push(b.label);
+  }
+  return out;
+}
+
 /** Próximas apariciones (en la ventana, después de este mes) de los gastos fijos que se repiten cada 2 o más meses. */
 export function spacedRecurring(ctx: Pick<FinanceContext, "bills" | "month">, window: string[]) {
   const latest = new Map<string, FinanceContext["bills"][number]>();

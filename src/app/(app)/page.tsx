@@ -17,6 +17,7 @@ import { AppBadge } from "@/components/layout/app-badge";
 import { dueBadgeCount } from "@/lib/alerts";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
+import { PlannedSpend } from "@/components/forms/planned-spend";
 import { SetupNotice } from "@/components/dashboard/setup-notice";
 import { ClockCard } from "@/components/dashboard/clock-card";
 import { MonthCalendar } from "@/components/dashboard/month-calendar";
@@ -438,6 +439,7 @@ export default async function DashboardPage() {
             </p>
           </div>
         )}
+        <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={!ctx.demo} />
       </Card>
 
       <Link

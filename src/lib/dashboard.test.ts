@@ -235,3 +235,15 @@ describe("objetivo con fecha: cuánto separar de cada cobro", () => {
     expect(goalPerPayday(ctx, { targetCents: 100, savedCents: 100, targetDate: "2027-03-03" })).toBeNull();
   });
 });
+
+describe("gasto previsto por mes", () => {
+  it("este mes sigue el ritmo real; desde el que viene, lo que planeaste", () => {
+    const c = ctxFor("2026-12-14");
+    const ctx = { ...c, demo: false, bills: [], billHistory: {}, installments: [], goals: [], rent: null, transactions: [], movements: [], avgVariableSpendCents: 100_000_00, observedVariableSpendCents: 600_000_00 } as FinanceContext;
+    const input = buildCashflowInput(ctx);
+    const rest = input.oneOff.find((x) => x.label === "Gastos variables (resto del mes)");
+    expect(rest?.amountCents).toBe(600_000_00);
+    const rec = input.recurring.find((x) => x.label === "Gastos variables");
+    expect(rec?.amountCents).toBe(Math.round(100_000_00 * (1 + ctx.settings.monthlyInflation)));
+  });
+});

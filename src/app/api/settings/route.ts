@@ -20,6 +20,7 @@ const patch = z.object({
     .nullable()
     .optional(),
   noRent: z.boolean().optional(),
+  plannedVariableCents: z.number().int().min(0).nullable().optional(),
   usdHouse: z.enum(["bolsa", "oficial", "blue", "cripto", "contadoconliqui", "tarjeta"]).optional(),
 });
 

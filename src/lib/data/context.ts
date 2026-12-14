@@ -186,8 +186,10 @@ export interface FinanceContext {
   installments: InstallmentView[];
   goals: GoalView[];
   accounts: repo.AccountView[];
-  /** Gasto variable mensual promedio (para proyectar). */
+  /** Gasto variable mensual para proyectar los meses que vienen: lo que planeaste, o lo que venís gastando. */
   avgVariableSpendCents: number;
+  /** Lo que venís gastando por mes en el día a día (ritmo real). */
+  observedVariableSpendCents: number;
   netIncomeCents: number;
   netIncomeSource: IncomeSource;
 }
@@ -318,7 +320,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
   const bills = allBills.filter((b) => !b.paid || monthOf(b.dueDate) === month);
 
   // Ritmo de gasto variable desde que hay datos (los 3 meses anteriores y lo que va de este).
-  const avgVariableSpendCents = projectedVariableSpend(
+  const observedVariableSpendCents = projectedVariableSpend(
     [...prevTx, ...txRows].filter((t) => isVariableSpend(t)).map((t) => ({ date: t.date, cents: t.amountCents - t.owedCents })),
     today,
   );
@@ -363,7 +365,8 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
       contributions: g.contributions,
     })),
     accounts,
-    avgVariableSpendCents,
+    avgVariableSpendCents: settings.plannedVariableCents ?? observedVariableSpendCents,
+    observedVariableSpendCents,
     netIncomeCents: income.cents,
     netIncomeSource: income.source,
   };
@@ -422,6 +425,7 @@ export function loadDemo(today: ISODate): FinanceContext {
     goals: demo.demoGoals().map((g) => ({ ...g, targetDate: null, currency: "ARS" as const, contributions: [] })),
     accounts: [],
     avgVariableSpendCents: 33_000_000,
+    observedVariableSpendCents: 33_000_000,
     netIncomeCents: demo.DEMO_NET_INCOME_CENTS,
     netIncomeSource: "ejemplo",
   };

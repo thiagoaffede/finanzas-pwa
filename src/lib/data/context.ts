@@ -76,6 +76,8 @@ export interface TxView {
   accountId?: string | null;
   /** Pago de una boleta (no es gasto variable). */
   billId?: string | null;
+  /** Mes en que vencía la boleta que paga (si es pago de una boleta). */
+  billDueMonth?: string | null;
   salaryPeriod?: string | null;
   /** Foto o PDF del ticket. */
   documentId?: string | null;
@@ -322,7 +324,8 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
   );
 
   const income = resolveNetIncome(settings, payslips, profile, scales, today);
-  const movements: TxView[] = txRows.map(toTxView);
+  const dueMonthOfBill = new Map(allBills.map((b) => [b.id, monthOf(b.dueDate)]));
+  const movements: TxView[] = txRows.map((t) => ({ ...toTxView(t), billDueMonth: t.billId ? (dueMonthOfBill.get(t.billId) ?? null) : null }));
 
   return {
     demo: false,

@@ -360,7 +360,7 @@ export function paydayAlert(ctx: FinanceContext): { title: string; body: string;
 
 /** Presupuesto del mes por categoría con lo gastado hasta hoy. */
 export function budgetSummary(ctx: FinanceContext) {
-  return computeBudgets(ctx.settings.budgets, budgetExpenses(ctx.transactions, ctx.monthCuotas), ctx.today);
+  return computeBudgets(ctx.settings.budgets, budgetExpenses(ctx.transactions, ctx.monthCuotas, ctx.month), ctx.today);
 }
 
 /**

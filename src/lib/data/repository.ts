@@ -475,6 +475,13 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .limit(opts.limit ?? 1000);
 }
 
+/** Mes de vencimiento (YYYY-MM) de cada boleta pedida. */
+export async function billDueMonths(db: Db, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const rows = await db.select({ id: s.bills.id, dueDate: s.bills.dueDate }).from(s.bills).where(inArray(s.bills.id, ids));
+  return new Map(rows.map((r) => [r.id, r.dueDate.slice(0, 7)]));
+}
+
 /** Gastos que alguien te debe (todo o parte) y todavía no te devolvió, de cualquier mes. */
 export async function listPendingOwed(db: Db, limit = 200) {
   return db

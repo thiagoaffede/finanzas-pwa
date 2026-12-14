@@ -1,5 +1,6 @@
-import type { YearMonth } from "@/types/finance";
+import type { ISODate, YearMonth } from "@/types/finance";
 import {
+  addDays,
   addMonths,
   calculateSafeFromBalance,
   calculateSafeToSpend,
@@ -25,7 +26,7 @@ import {
   type DueItem,
 } from "@/lib/finance";
 import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext } from "@/lib/data/context";
-import { monthLabel } from "@/lib/labels";
+import { isLoan, monthLabel } from "@/lib/labels";
 
 /** Arma los números del tablero a partir del contexto (base real o datos de ejemplo). */
 
@@ -120,13 +121,22 @@ export function pendingSalary(ctx: FinanceContext): { period: string; amountCent
   return null;
 }
 
+/**
+ * Si ya cargaste el aguinaldo: un ingreso que dice "aguinaldo" o "SAC", desde 20 días antes de la fecha
+ * estimada. Así no se cuenta dos veces (lo cargado y lo estimado).
+ */
+export function sacReceived(ctx: Pick<FinanceContext, "movements">, sacDate: ISODate) {
+  const from = addDays(sacDate, -20);
+  return ctx.movements.some((t) => t.isIncome && t.date >= from && /aguinaldo|\bsac\b/i.test(`${t.description ?? ""} ${t.category ?? ""}`));
+}
+
 /** Próximo cobro de sueldo (y aguinaldo si cae antes del siguiente sueldo). */
 export function nextIncome(ctx: FinanceContext) {
   const pay = payrollInput(ctx);
   // El cobro es por la tarde: el mismo día todavía cuenta como pendiente, salvo que ya lo hayas registrado.
   let salary = salaryPayment(ctx.month, pay);
   if (ctx.today > salary.date || salary.amountCents === 0 || salaryReceived(ctx, salary.accrualMonth)) salary = salaryPayment(addMonths(ctx.month, 1), pay);
-  const sac = [ctx.month, addMonths(ctx.month, 1)].map((m) => sacPayment(m, pay)).find((x) => x && x.date >= ctx.today) ?? null;
+  const sac = [ctx.month, addMonths(ctx.month, 1)].map((m) => sacPayment(m, pay)).find((x) => x && x.date >= ctx.today && !sacReceived(ctx, x.date)) ?? null;
   return { salary, sac, prorated: salary.days < 30 };
 }
 
@@ -199,7 +209,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
       // Aguinaldo (SAC) estimado: medio sueldo proporcional a los días trabajados del semestre.
       ...window
         .map((month) => ({ month, sac: sacPayment(month, pay) }))
-        .filter(({ month, sac }) => sac && (month > ctx.month || ctx.today <= sac.date))
+        .filter(({ month, sac }) => sac && (month > ctx.month || (ctx.today <= sac.date && !sacReceived(ctx, sac.date))))
         .map(({ month, sac }) => ({ month, kind: "income" as const, direction: "in" as const, label: "Aguinaldo (SAC)", amountCents: sac!.amountCents })),
     ],
   };
@@ -272,7 +282,7 @@ export function cashflowSummary(ctx: FinanceContext, proj: ReturnType<typeof pro
 export function moneyPlan(ctx: FinanceContext, netIncomeCents = ctx.netIncomeCents) {
   const spentByCategory: Record<string, number> = {};
   for (const t of ctx.transactions) {
-    if (t.isIncome || t.billId || isMultiCuota(t)) continue;
+    if (t.isIncome || t.billId || isMultiCuota(t) || isLoan(t.category)) continue;
     spentByCategory[t.category] = (spentByCategory[t.category] ?? 0) + t.amountCents - t.owedCents;
   }
   const ars = ctx.accounts.filter((a) => (a.currency ?? "ARS") === "ARS" && a.kind !== "tarjeta");
@@ -336,7 +346,7 @@ export function budgetSummary(ctx: FinanceContext) {
 export function monthIncome(ctx: FinanceContext): { receivedCents: number; pendingSalary: { date: string; amountCents: number; late: boolean } | null; totalCents: number } {
   const usd = new Set(ctx.accounts.filter((a) => (a.currency ?? "ARS") === "USD").map((a) => a.id));
   const receivedCents = ctx.movements
-    .filter((t) => t.isIncome && monthOf(t.date) === ctx.month && !(t.accountId && usd.has(t.accountId)))
+    .filter((t) => t.isIncome && !isLoan(t.category) && monthOf(t.date) === ctx.month && !(t.accountId && usd.has(t.accountId)))
     .reduce((s, t) => s + t.amountCents, 0);
   const pay = salaryPayment(ctx.month, payrollInput(ctx));
   const pendingSalary = pay.amountCents > 0 && !salaryReceived(ctx, pay.accrualMonth) ? { date: pay.date, amountCents: pay.amountCents, late: pay.date < ctx.today } : null;
@@ -420,6 +430,8 @@ export function buildDashboard(ctx: FinanceContext) {
           obligations,
           goalContributionsCents: basis === "saldo" ? goalContributionsCents : 0,
           bufferCents: ctx.settings.bufferCents,
+          // El aguinaldo que cae antes del sueldo también es plata para llegar al cobro.
+          incomeBeforeCents: basis === "saldo" && next?.sac && next.sac.date <= next.salary.date ? next.sac.amountCents : 0,
         });
 
   return {

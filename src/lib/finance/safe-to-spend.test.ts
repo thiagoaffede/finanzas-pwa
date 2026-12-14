@@ -78,3 +78,20 @@ describe("calculateSafeFromBalance: solo vencimientos del mes", () => {
     expect(r.upcoming).toEqual([]);
   });
 });
+
+describe("calculateSafeFromBalance: aguinaldo antes del cobro", () => {
+  it("suma lo que entra antes del sueldo y no marca 'te pasaste'", () => {
+    const base = {
+      today: "2026-12-14",
+      balanceCents: 0,
+      untilDate: "2027-01-06",
+      goalContributionsCents: 0,
+      obligations: [{ label: "Gimnasio", amountCents: 50_000_00, dueDate: "2026-12-18" }],
+    };
+    expect(calculateSafeFromBalance(base).status).toBe("over");
+    const r = calculateSafeFromBalance({ ...base, incomeBeforeCents: 151_416_00 });
+    expect(r.remainingCents).toBe(101_416_00);
+    expect(r.incomeBeforeCents).toBe(151_416_00);
+    expect(r.status).toBe("ok");
+  });
+});

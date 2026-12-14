@@ -79,3 +79,16 @@ describe("ajustar topes al ingreso", () => {
     expect(scaleBudgets({ Comida: 100_000_00 }, 0)).toEqual({ Comida: 100_000_00 });
   });
 });
+
+describe("presupuesto: préstamos", () => {
+  it("devolver un préstamo no cuenta como gasto del presupuesto", () => {
+    const e = budgetExpenses(
+      [
+        { category: "Préstamos", amountCents: 36_000_00 },
+        { category: "Otros", amountCents: 2_000_00 },
+      ],
+      [],
+    );
+    expect(e.map((x) => x.category)).toEqual(["Otros"]);
+  });
+});

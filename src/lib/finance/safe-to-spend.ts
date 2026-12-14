@@ -52,6 +52,8 @@ export interface SafeToSpendResult {
   status: SafeToSpendStatus;
   /** Vencimientos del mes que viene que caen antes del cobro: no se restan, se avisan. */
   upcoming?: Obligation[];
+  /** Lo que se sumó por entrar antes del próximo cobro (aguinaldo). */
+  incomeBeforeCents?: Cents;
 }
 
 export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
@@ -110,6 +112,8 @@ export interface SafeFromBalanceInput {
   obligations: Obligation[];
   goalContributionsCents: Cents;
   bufferCents?: Cents;
+  /** Lo que seguro entra antes del próximo cobro (p. ej. el aguinaldo): se suma a lo disponible. */
+  incomeBeforeCents?: Cents;
 }
 
 /**
@@ -125,7 +129,8 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
   const upcoming = input.obligations.filter((o) => !o.paid && o.dueDate > cutoff && o.dueDate <= input.untilDate);
   const pendingObligationsCents = pending.reduce((s, o) => s + o.amountCents, 0);
   const bufferCents = input.bufferCents ?? 0;
-  const availableMonthCents = input.balanceCents - pendingObligationsCents - input.goalContributionsCents - bufferCents;
+  const incomeBeforeCents = input.incomeBeforeCents ?? 0;
+  const availableMonthCents = input.balanceCents + incomeBeforeCents - pendingObligationsCents - input.goalContributionsCents - bufferCents;
   const remainingCents = availableMonthCents;
   const daysLeft = Math.max(1, diffDays(input.today, input.untilDate) + 1);
   const perDayCents = remainingCents > 0 ? Math.floor(remainingCents / daysLeft) : 0;
@@ -143,7 +148,8 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
     perDayCents,
     perWeekCents,
     expectedSpentByTodayCents: 0,
-    status: remainingCents < 0 ? "over" : remainingCents < input.balanceCents * 0.1 ? "tight" : "ok",
+    status: remainingCents < 0 ? "over" : remainingCents < (input.balanceCents + incomeBeforeCents) * 0.1 ? "tight" : "ok",
     upcoming,
+    incomeBeforeCents,
   };
 }

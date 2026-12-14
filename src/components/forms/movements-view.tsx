@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { SwipeRow } from "@/components/ui/swipe-row";
 import { IconTile } from "@/components/ui/grouped-list";
+import { LOAN_CATEGORY, isLoan } from "@/lib/labels";
 import { categoryStyle, TRANSFER_STYLE } from "@/lib/ui/category-style";
 import { toast } from "@/lib/ui/toast";
 import { shrinkImage } from "./document-upload";
@@ -198,7 +199,7 @@ export function MovementsView({
                             <p className="text-[11px] text-ink-3">
                               <span className="num">{fmtDate(r.date)}</span>
                               {" · "}
-                              {r.isIncome ? (r.salaryPeriod ? "Sueldo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
+                              {r.isIncome ? (r.salaryPeriod ? "Sueldo" : isLoan(r.category) ? "Préstamo" : "Ingreso") : `${r.category} · ${METHOD[r.paymentMethod]}`}
                               {r.installments > 1 ? ` ${r.installments}x` : ""}
                               {r.accountId && accountName.get(r.accountId) ? ` · ${accountName.get(r.accountId)}` : ""}
                               {r.local && " · pendiente de sincronizar"}
@@ -271,6 +272,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
   const [amount, setAmount] = useState(tx.amountCents);
   const [description, setDescription] = useState(tx.description);
   const [category, setCategory] = useState(tx.category);
+  const [loanIn, setLoanIn] = useState(isLoan(tx.category));
   const [date, setDate] = useState(tx.date);
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
   const [busy, setBusy] = useState(false);
@@ -282,7 +284,7 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
     const r = await send(`/api/transactions/${tx.id}`, "PATCH", {
       amountCents: amount,
       description: description.trim() || null,
-      ...(tx.isIncome ? {} : { category }),
+      ...(tx.isIncome ? (loanIn !== isLoan(tx.category) ? { category: loanIn ? LOAN_CATEGORY : "Ingresos" } : {}) : { category }),
       date,
       accountId: accountId || null,
     });
@@ -327,6 +329,15 @@ function TxEditor({ tx, accounts, onClose }: { tx: TxView; accounts: Account[]; 
             </Field>
           )}
         </div>
+        {tx.isIncome && !tx.salaryPeriod && (
+          <label className="flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              Es un préstamo
+              <span className="block text-[11px] text-ink-3">Suma a la cuenta, pero no cuenta como ingreso.</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={loanIn} onChange={(e) => setLoanIn(e.target.checked)} />
+          </label>
+        )}
         {!tx.isIncome && <TicketField txId={tx.id} documentId={tx.documentId ?? null} />}
         {accounts.length > 0 && (
           <Field label={tx.isIncome ? "Entró en" : "Salió de"}>

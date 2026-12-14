@@ -36,3 +36,21 @@ describe("reporte mensual", () => {
     expect(r.categories[1]).toMatchObject({ category: "Salidas", cents: 80_000_00, prevCents: 0, change: null });
   });
 });
+
+describe("reporte mensual: préstamos", () => {
+  it("lo que te prestan y lo que devolvés no es ingreso ni gasto", () => {
+    const r = buildMonthlyReport(
+      "2026-12",
+      [
+        { date: "2026-12-01", amountCents: 36_000_00, isIncome: true, category: "Préstamos" },
+        { date: "2026-12-03", amountCents: 36_000_00, isIncome: false, category: "Préstamos" },
+        { date: "2026-12-03", amountCents: 565_322_00, isIncome: true, category: "Sueldo" },
+        { date: "2026-12-05", amountCents: 81_000_00, isIncome: false, category: "Salidas" },
+      ],
+      new Map(),
+      0.02,
+      1,
+    );
+    expect(r.current).toMatchObject({ incomeCents: 565_322_00, expenseCents: 81_000_00 });
+  });
+});

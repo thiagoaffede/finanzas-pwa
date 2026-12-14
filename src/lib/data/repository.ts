@@ -54,6 +54,8 @@ export interface AppSettings {
   planSplit: PlanSplit | null;
   /** Avisos del tablero que descartaste: clave del aviso → día en que lo descartaste. */
   dismissedAlerts: Record<string, ISODate>;
+  /** No alquilás (por ahora): no se pide el contrato de alquiler. */
+  noRent: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moodleSync: null,
   moodleSnapshotAt: null,
   dismissedAlerts: {},
+  noRent: false,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

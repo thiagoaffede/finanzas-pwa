@@ -19,6 +19,7 @@ const patch = z.object({
     .refine((s) => Math.abs(s.needs + s.wants + s.savings - 1) < 0.011, "Los tres porcentajes tienen que sumar 100 %.")
     .nullable()
     .optional(),
+  noRent: z.boolean().optional(),
   usdHouse: z.enum(["bolsa", "oficial", "blue", "cripto", "contadoconliqui", "tarjeta"]).optional(),
 });
 

@@ -1,3 +1,4 @@
+import type { HomePricesSync } from "@/lib/hogar/refresh";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import * as s from "@/lib/db/schema";
@@ -58,6 +59,8 @@ export interface AppSettings {
   noRent: boolean;
   /** Cuánto pensás gastar por mes en el día a día (sin vencimientos fijos). null = proyectar con lo que venís gastando. */
   plannedVariableCents: number | null;
+  /** Última actualización de precios de la sección Hogar (Coope, Vital y Carrefour Bahía). */
+  homePricesSync: HomePricesSync | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -83,6 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dismissedAlerts: {},
   noRent: false,
   plannedVariableCents: null,
+  homePricesSync: null,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

@@ -80,18 +80,31 @@ describe("calculateSafeFromBalance: solo vencimientos del mes", () => {
 });
 
 describe("calculateSafeFromBalance: aguinaldo antes del cobro", () => {
-  it("suma lo que entra antes del sueldo y no marca 'te pasaste'", () => {
-    const base = {
-      today: "2026-12-14",
-      balanceCents: 0,
-      untilDate: "2027-01-06",
-      goalContributionsCents: 0,
-      obligations: [{ label: "Gimnasio", amountCents: 50_000_00, dueDate: "2026-12-18" }],
-    };
+  const base = {
+    today: "2026-12-14",
+    balanceCents: 0,
+    untilDate: "2027-01-06",
+    goalContributionsCents: 0,
+    obligations: [{ label: "Gimnasio", amountCents: 50_000_00, dueDate: "2026-12-18" }],
+  };
+
+  it("lo de hoy se calcula solo con la plata de hoy; lo que vence desde el aguinaldo se paga con él", () => {
+    const r = calculateSafeFromBalance({ ...base, incomeBefore: { label: "aguinaldo", date: "2026-12-18", amountCents: 151_416_00 } });
+    expect(r.remainingCents).toBe(0);
+    expect(r.perDayCents).toBe(0);
+    expect(r.daysLeft).toBe(4); // 14 al 17
+    expect(r.status).toBe("tight");
+    expect(r.incomeBefore).toMatchObject({ coveredCents: 50_000_00, leftCents: 101_416_00, daysLeft: 20 });
+    expect(r.incomeBefore!.perDayCents).toBe(Math.floor(101_416_00 / 20));
+  });
+
+  it("con plata hoy, se reparte hasta el día antes del aguinaldo", () => {
+    const r = calculateSafeFromBalance({ ...base, balanceCents: 40_000_00, incomeBefore: { label: "aguinaldo", date: "2026-12-18", amountCents: 151_416_00 } });
+    expect(r.remainingCents).toBe(40_000_00);
+    expect(r.perDayCents).toBe(10_000_00);
+  });
+
+  it("sin aguinaldo, el gimnasio sale de la plata de hoy", () => {
     expect(calculateSafeFromBalance(base).status).toBe("over");
-    const r = calculateSafeFromBalance({ ...base, incomeBeforeCents: 151_416_00 });
-    expect(r.remainingCents).toBe(101_416_00);
-    expect(r.incomeBeforeCents).toBe(151_416_00);
-    expect(r.status).toBe("ok");
   });
 });

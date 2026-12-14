@@ -165,18 +165,18 @@ describe("aguinaldo antes del sueldo", () => {
   };
   const sac = Math.round((500_000_00 * 44) / 184);
 
-  it("se suma a lo que podés gastar hasta el cobro", () => {
+  it("se muestra aparte: lo de hoy sale solo de la plata que tenés", () => {
     const d = buildDashboard(base());
     expect(d.basis).toBe("saldo");
-    expect(d.safe.incomeBeforeCents).toBe(sac);
-    expect(d.safe.remainingCents).toBe(sac);
+    expect(d.safe.remainingCents).toBe(0);
+    expect(d.safe.incomeBefore).toMatchObject({ date: "2026-12-18", amountCents: sac, leftCents: sac });
   });
 
   it("cuando cargás el aguinaldo, deja de sumarse (no se cuenta dos veces)", () => {
     const got = { id: "s", date: "2026-12-18", description: "Aguinaldo", category: "Ingresos", amountCents: sac, isIncome: true, paymentMethod: "transferencia" as const, installments: 1, owedCents: 0, reimbursedCents: 0 };
     const ctx = { ...base(), today: "2026-12-18", movements: [got] } as unknown as FinanceContext;
     expect(nextIncome(ctx).sac).toBeNull();
-    expect(buildDashboard(ctx).safe.incomeBeforeCents).toBe(0);
+    expect(buildDashboard(ctx).safe.incomeBefore).toBeUndefined();
     expect(projectCashflow(buildCashflowInput(ctx)).months[0].incomeCents).toBe(0);
   });
 });

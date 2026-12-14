@@ -177,7 +177,9 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
   const pay = payrollInput(ctx);
   const spentThisMonth = ctx.transactions.filter(isVariableSpend).reduce((s, t) => s + t.amountCents - t.owedCents, 0);
   // El gasto variable se proyecta con el promedio de meses anteriores: un gasto suelto de este mes no se repite.
+  // Este mes sigue el ritmo real; desde el mes que viene, lo que planeaste (si lo cargaste).
   const variable = ctx.avgVariableSpendCents;
+  const variableNow = ctx.observedVariableSpendCents ?? variable;
   const services = latestBillsTotal(ctx);
   const rent = ctx.rent ? rentByMonth(ctx.rent, ctx.indices, window, rentOptions(ctx)) : new Map<string, number>();
   const goals = ctx.goals.filter((g) => g.monthlyContributionCents > 0 && g.savedCents < g.targetCents);
@@ -193,7 +195,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
   // Mes en curso: solo lo pendiente.
   const thisMonth = [
     ...(unpaidBills ? [out("bill", "Boletas impagas", unpaidBills)] : []),
-    ...(variable > spentThisMonth ? [out("expense", "Gastos variables (resto del mes)", variable - spentThisMonth)] : []),
+    ...(variableNow > spentThisMonth ? [out("expense", "Gastos variables (resto del mes)", variableNow - spentThisMonth)] : []),
     ...goals.flatMap((g) => {
       const pending = pendingGoalContribution(g, ctx.month);
       return pending > 0 ? [out("goal", g.name, pending)] : [];
@@ -322,7 +324,7 @@ export function moneyPlan(ctx: FinanceContext, netIncomeCents = ctx.netIncomeCen
       servicesCents: latestBillsTotal(ctx),
       cuotasCents: ctx.monthCuotas.reduce((s, c) => s + c.amountCents - c.owedCents, 0),
       spentByCategory,
-      avgVariableCents: ctx.avgVariableSpendCents,
+      avgVariableCents: ctx.observedVariableSpendCents ?? ctx.avgVariableSpendCents,
       dayOfMonth: dd,
       daysInMonth: daysInMonth(ctx.month),
       operatingBalanceCents: ars.length ? operating : 0,

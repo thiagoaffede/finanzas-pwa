@@ -1,7 +1,7 @@
 import { json } from "@/lib/api";
 import { requireDb } from "@/lib/api-db";
 import { searchStoreCatalog } from "@/lib/data/home";
-import { coopeSearch, vitalSearch, type StoreHit } from "@/lib/hogar/stores";
+import { carrefourImages, coopeSearch, vitalSearch, type StoreHit } from "@/lib/hogar/stores";
 
 /** Busca un producto en los tres súper para vincularlo (Coope y Vital en vivo; Carrefour en el catálogo SEPA del día). */
 export async function GET(req: Request) {
@@ -18,7 +18,13 @@ export async function GET(req: Request) {
       return [];
     }
   };
-  const [coope, vital, carrefourRows] = await Promise.all([safe("La Coope", coopeSearch(q, 10)), safe("Vital", vitalSearch(q, 10)), searchStoreCatalog(db, "carrefour", q, 10)]);
+  const [coope, vital, carrefourRows, carrefourPics] = await Promise.all([
+    safe("La Coope", coopeSearch(q, 10)),
+    safe("Vital", vitalSearch(q, 10)),
+    searchStoreCatalog(db, "carrefour", q, 10),
+    // Fotos de la tienda online de Carrefour (SEPA no trae); si falla, sin foto.
+    carrefourImages(q).catch(() => new Map<string, string>()),
+  ]);
   const carrefour: StoreHit[] = carrefourRows.map((r) => ({
     store: "carrefour",
     code: r.ean,
@@ -29,6 +35,7 @@ export async function GET(req: Request) {
     promoCents: r.promoCents,
     promoLabel: r.promoLabel,
     packUnits: null,
+    imageUrl: carrefourPics.get(r.ean) ?? null,
   }));
   return json({ coope, vital, carrefour, errors });
 }

@@ -2,7 +2,7 @@ import type { Db } from "@/lib/data/db-type";
 import type { ISODate } from "@/types/finance";
 import { linkedProducts, replaceStoreCatalog, savePrice, updateProduct } from "@/lib/data/home";
 import { getSettings, saveSettings } from "@/lib/data/repository";
-import { coopeByEan, coopePrice, hitToPrice, vitalByEan, vitalPrice } from "./stores";
+import { carrefourImageByEan, coopeByEan, coopePrice, hitToPrice, vitalByEan, vitalPrice } from "./stores";
 import { CARREFOUR_BAHIA, SEPA_PACKAGE, extractSepaStore, latestResource } from "./sepa";
 import type { HomeProduct } from "./types";
 
@@ -28,11 +28,13 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0
 export async function refreshProduct(db: Db, p: HomeProduct, today: ISODate): Promise<{ coope: boolean; vital: boolean; errors: string[] }> {
   const errors: string[] = [];
   const out = { coope: false, vital: false };
-  const link: Partial<{ coopeCode: string; vitalSku: string; vitalPackUnits: number | null }> = {};
+  const link: Partial<{ coopeCode: string; vitalSku: string; vitalPackUnits: number | null; imageUrl: string }> = {};
+  const images: string[] = [];
   try {
     const hit = p.coopeCode ? await coopePrice(p.coopeCode) : p.ean ? await coopeByEan(p.ean) : null;
     const price = hit && hitToPrice(hit, today);
     if (hit && !p.coopeCode) link.coopeCode = hit.code;
+    if (hit?.imageUrl) images.push(hit.imageUrl);
     if (price) {
       await savePrice(db, p.id, price);
       out.coope = true;
@@ -44,6 +46,7 @@ export async function refreshProduct(db: Db, p: HomeProduct, today: ISODate): Pr
     const hit = p.vitalSku ? await vitalPrice(p.vitalSku, p.ean, p.name) : p.ean ? await vitalByEan(p.ean) : null;
     const price = hit && hitToPrice(hit, today);
     if (hit && !p.vitalSku) link.vitalSku = hit.code;
+    if (hit?.imageUrl) images.unshift(hit.imageUrl);
     if (hit && hit.packUnits !== p.vitalPackUnits) link.vitalPackUnits = hit.packUnits;
     if (price) {
       await savePrice(db, p.id, price);
@@ -51,6 +54,13 @@ export async function refreshProduct(db: Db, p: HomeProduct, today: ISODate): Pr
     }
   } catch (e) {
     errors.push(`Vital (${p.name}): ${msg(e)}`);
+  }
+  // Foto: la de Vital (viene chica), si no la de la Coope, si no la de Carrefour por código de barras.
+  // Se queda la que ya tenía mientras siga en alguno de los súper.
+  if (images.length && !images.includes(p.imageUrl ?? "")) link.imageUrl = images[0];
+  else if (!images.length && !p.imageUrl && p.ean) {
+    const img = await carrefourImageByEan(p.ean).catch(() => null);
+    if (img) link.imageUrl = img;
   }
   if (Object.keys(link).length) await updateProduct(db, p.id, link);
   return { ...out, errors };

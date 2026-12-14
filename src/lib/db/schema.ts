@@ -501,6 +501,8 @@ export const homeProducts = pgTable(
     vitalPackUnits: integer("vital_pack_units"),
     /** En Vital lo comprás por bulto (si no, por unidad). */
     vitalByPack: boolean("vital_by_pack").notNull().default(false),
+    /** Foto del producto (link a la imagen del súper; no se guarda la imagen). */
+    imageUrl: text("image_url"),
     /** Último precio que pagaste (por unidad). */
     lastPaidCents: cents("last_paid_cents"),
     notes: text("notes"),

@@ -63,7 +63,7 @@ export async function syncCarrefourSepa(db: Db, prev: HomePricesSync | null, opt
   const latest = latestResource(await pkgRes.json());
   if (!latest) throw new Error("SEPA no publicó archivos.");
   if (!opts.force && prev?.sepaModified === latest.modified && prev.carrefourCount > 0) return { skipped: true as const, date: prev.carrefourDate, count: prev.carrefourCount, modified: latest.modified };
-  const res = await fetch(latest.url, { signal: AbortSignal.timeout(240_000), cache: "no-store" });
+  const res = await fetch(latest.url, { signal: AbortSignal.timeout(270_000), cache: "no-store" });
   if (!res.ok || !res.body) throw new Error(`El archivo de SEPA respondió ${res.status}`);
   const { date, rows } = await extractSepaStore(res.body, CARREFOUR_BAHIA);
   if (!rows.length || !date) throw new Error(`SEPA no trae precios de ${CARREFOUR_BAHIA.label} en este archivo.`);

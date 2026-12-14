@@ -1,4 +1,4 @@
-import { Compass, GraduationCap, BarChart3, DatabaseBackup, LayoutDashboard, ListOrdered, Briefcase, Target, Calculator, Settings, PiggyBank, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { Compass, House, GraduationCap, BarChart3, DatabaseBackup, LayoutDashboard, ListOrdered, Briefcase, Target, Calculator, Settings, PiggyBank, MoreHorizontal, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/planificacion", label: "Objetivos y planificación", short: "Planes", icon: Target, bottom: true },
   { href: "/plan", label: "Mi plan", short: "Plan", icon: Compass, hint: "Cuánto ahorrar, presupuesto sugerido y cómo venís", tint: "#2a78d6" },
   { href: "/estudio", label: "Estudio", short: "Estudio", icon: GraduationCap, bottom: true, hint: "Tus ATI: temas, ritmo, fechas, tareas, anotador y pomodoro", tint: "#6250d6" },
+  { href: "/hogar", label: "Hogar", short: "Hogar", icon: House, hint: "Súper del mes, mudanza y precios de la Coope, Vital y Carrefour", tint: "#0f9d8f" },
   { href: "/reporte", label: "Reporte mensual", short: "Reporte", icon: BarChart3, hint: "Ingresos, gastos e inflación: cuánto te rinde la plata", tint: "#eb6834" },
   { href: "/sueldo-alquiler", label: "Sueldo y alquiler", short: "Sueldo", icon: Briefcase, hint: "Recibos, historial de sueldos y ajuste del alquiler", tint: "#1baf7a" },
   { href: "/calculadoras", label: "Calculadoras", short: "Calcular", icon: Calculator, hint: "Cuotas vs. contado, plazo fijo y más", tint: "#d48f00" },

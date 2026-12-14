@@ -477,3 +477,135 @@ export const studyTasks = pgTable(
   },
   (t) => [index("study_tasks_planned_idx").on(t.plannedDate), index("study_tasks_due_idx").on(t.dueDate)],
 );
+
+// ─── Hogar: compras del mes, mudanza y precios ──────────────────────────────
+/** Catálogo de productos de la casa (lo que comprás seguido y lo que necesitás para la mudanza). */
+export const homeProducts = pgTable(
+  "home_products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** Rubro: alimentos, bebidas, limpieza, higiene, bazar, mascotas, otros. */
+    area: text("area").notNull().default("alimentos"),
+    /** Cantidad que comprás por mes (para la lista automática). */
+    usualQty: numeric("usual_qty", { precision: 10, scale: 2 }).notNull().default("1"),
+    /** Entra solo en la lista de cada mes. */
+    monthly: boolean("monthly").notNull().default(false),
+    /** Código de barras (une el mismo producto en los distintos súper). */
+    ean: text("ean"),
+    /** Código interno de La Coope en Casa. */
+    coopeCode: text("coope_code"),
+    /** Id del producto en la tienda online de Vital. */
+    vitalSku: text("vital_sku"),
+    /** Unidades por bulto en Vital (lo informa la tienda). */
+    vitalPackUnits: integer("vital_pack_units"),
+    /** En Vital lo comprás por bulto (si no, por unidad). */
+    vitalByPack: boolean("vital_by_pack").notNull().default(false),
+    /** Último precio que pagaste (por unidad). */
+    lastPaidCents: cents("last_paid_cents"),
+    notes: text("notes"),
+    archived: boolean("archived").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("home_products_ean_idx").on(t.ean)],
+);
+
+/** Precio por unidad de un producto en un súper, por día (historial). */
+export const homePrices = pgTable(
+  "home_prices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => homeProducts.id, { onDelete: "cascade" }),
+    /** coope · vital · carrefour · pagado */
+    store: text("store").notNull(),
+    date: date("date").notNull(),
+    priceCents: cents("price_cents").notNull(),
+    /** Precio con la promo del día (por unidad), si hay. */
+    promoCents: cents("promo_cents"),
+    promoLabel: text("promo_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("home_prices_unique").on(t.productId, t.store, t.date)],
+);
+
+/** Lista del súper de cada mes y la lista de la mudanza. */
+export const homeLists = pgTable(
+  "home_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** mes · mudanza */
+    kind: text("kind").notNull(),
+    /** Mes de la lista (YYYY-MM), solo para las del mes. */
+    month: text("month"),
+    name: text("name").notNull(),
+    /** Cuánto pensás gastar en esta lista. */
+    budgetCents: cents("budget_cents"),
+    /** Mudanza: objetivo de ahorro que la paga. */
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("home_lists_month_unique").on(t.kind, t.month)],
+);
+
+/** Renglón de una lista: un producto del catálogo o algo suelto (sobre todo en la mudanza). */
+export const homeListItems = pgTable(
+  "home_list_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    listId: uuid("list_id")
+      .notNull()
+      .references(() => homeLists.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => homeProducts.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    qty: numeric("qty", { precision: 10, scale: 2 }).notNull().default("1"),
+    /** Precio estimado por unidad. */
+    estimateCents: cents("estimate_cents"),
+    /** pendiente · carrito · comprado (mudanza: idea · elegido · comprado) */
+    status: text("status").notNull().default("pendiente"),
+    /** Mudanza: ambiente (cocina, dormitorio, baño, living, lavadero, otros). */
+    room: text("room"),
+    /** Mudanza: antes · despues de mudarte. */
+    priority: text("priority"),
+    link: text("link"),
+    notes: text("notes"),
+    /** Lo que pagaste en total por este renglón. */
+    paidCents: cents("paid_cents"),
+    store: text("store"),
+    purchasedOn: date("purchased_on"),
+    /** Movimiento que se creó al comprarlo. */
+    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("home_list_items_list_idx").on(t.listId)],
+);
+
+/** Lo que ya tenés en casa (para que la mudanza no te pida lo que ya está). */
+export const homeOwned = pgTable("home_owned", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  room: text("room"),
+  acquiredOn: date("acquired_on"),
+  /** Renglón de la mudanza del que salió, si lo compraste desde ahí. */
+  itemId: uuid("item_id").references(() => homeListItems.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  ...timestamps,
+});
+
+/** Precios del día de un súper sacados de la base oficial SEPA (hoy: Carrefour Bahía Blanca). Se reemplaza cada día. */
+export const homeStoreCatalog = pgTable(
+  "home_store_catalog",
+  {
+    store: text("store").notNull(),
+    ean: text("ean").notNull(),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    date: date("date").notNull(),
+    priceCents: cents("price_cents").notNull(),
+    promoCents: cents("promo_cents"),
+    promoLabel: text("promo_label"),
+  },
+  (t) => [uniqueIndex("home_store_catalog_pk").on(t.store, t.ean)],
+);

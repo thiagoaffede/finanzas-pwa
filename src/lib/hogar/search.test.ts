@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupHits, guessArea, tidyName } from "./search";
-import type { StoreHit } from "./stores";
+import { vtexThumb, type StoreHit } from "./stores";
 
 const hit = (p: Partial<StoreHit> & Pick<StoreHit, "store" | "code" | "name">): StoreHit => ({ brand: null, ean: null, priceCents: 100000, promoCents: null, promoLabel: null, packUnits: null, ...p });
 
@@ -20,6 +20,16 @@ describe("groupHits", () => {
     expect(opts[0].bestCents).toBe(412900);
     expect(opts[0].bestStore).toBe("vital");
     expect(opts[1].hits.coope?.code).toBe("1");
+  });
+  it("prefiere la foto de Vital o Carrefour a la de la Coope", () => {
+    const opts = groupHits(
+      {
+        coope: [hit({ store: "coope", code: "1", name: "Yerba", ean: "7790", imageUrl: "https://coope/x" })],
+        carrefour: [hit({ store: "carrefour", code: "7790", name: "YERBA", ean: "7790", imageUrl: "https://carrefour/y" })],
+      },
+      "yerba",
+    );
+    expect(opts[0].imageUrl).toBe("https://carrefour/y");
   });
   it("intercala los que están en un solo súper", () => {
     const vital = Array.from({ length: 10 }, (_, i) => hit({ store: "vital", code: `v${i}`, name: `Arroz V${i}`, ean: `77${i}` }));
@@ -47,5 +57,12 @@ describe("tidyName", () => {
     expect(tidyName("YERBA PLAYADITO 1 KG")).toBe("Yerba playadito 1 kg");
     expect(tidyName("Yerba Playadito 1kg")).toBe("Yerba Playadito 1kg");
     expect(tidyName("detergente héroe limón")).toBe("Detergente héroe limón");
+  });
+});
+
+describe("vtexThumb", () => {
+  it("pide la foto chica a VTEX", () => {
+    expect(vtexThumb("https://arvital.vtexassets.com/arquivos/ids/333074/174988.jpg?v=637977606083900000")).toBe("https://arvital.vtexassets.com/arquivos/ids/333074-160-160/174988.jpg");
+    expect(vtexThumb("http://x")).toBeNull();
   });
 });

@@ -31,6 +31,7 @@ const toProduct = (p: ProductRow, prices: Partial<Record<Store, StorePrice>> = {
   vitalSku: p.vitalSku,
   vitalPackUnits: p.vitalPackUnits,
   vitalByPack: p.vitalByPack,
+  imageUrl: p.imageUrl,
   lastPaidCents: p.lastPaidCents,
   notes: p.notes,
   prices,
@@ -91,6 +92,7 @@ export interface ProductInput {
   vitalSku?: string | null;
   vitalPackUnits?: number | null;
   vitalByPack?: boolean;
+  imageUrl?: string | null;
   notes?: string | null;
 }
 
@@ -105,6 +107,7 @@ const productValues = (p: Partial<ProductInput>) => {
   if (p.vitalSku !== undefined) out.vitalSku = p.vitalSku || null;
   if (p.vitalPackUnits !== undefined) out.vitalPackUnits = p.vitalPackUnits;
   if (p.vitalByPack !== undefined) out.vitalByPack = p.vitalByPack;
+  if (p.imageUrl !== undefined) out.imageUrl = p.imageUrl || null;
   if (p.notes !== undefined) out.notes = p.notes || null;
   return out;
 };
@@ -251,6 +254,21 @@ export async function addItem(db: Db, listId: string, it: ItemInput) {
   const [{ pos }] = await db.select({ pos: sql<number>`coalesce(max(${s.homeListItems.position}), -1)::int` }).from(s.homeListItems).where(eq(s.homeListItems.listId, listId));
   const [row] = await db.insert(s.homeListItems).values({ listId, name: it.name, ...itemValues(it), position: Number(pos) + 1 }).returning();
   return row;
+}
+
+/** Renglones sueltos (solo nombre y cantidad), sin repetir los que ya están pendientes con el mismo nombre. */
+export async function addPresetItems(db: Db, listId: string, items: { name: string; qty: number }[]) {
+  const key = (n: string) => n.trim().toLowerCase();
+  const rows = await db.select({ name: s.homeListItems.name, status: s.homeListItems.status }).from(s.homeListItems).where(eq(s.homeListItems.listId, listId));
+  const have = new Set(rows.filter((r) => r.status !== "comprado").map((r) => key(r.name)));
+  let added = 0;
+  for (const it of items) {
+    if (have.has(key(it.name))) continue;
+    have.add(key(it.name));
+    await addItem(db, listId, { name: it.name, qty: it.qty, status: "pendiente" });
+    added++;
+  }
+  return added;
 }
 
 export async function updateItem(db: Db, id: string, patch: Partial<ItemInput>) {

@@ -12,6 +12,7 @@ import { cheapest, unitPrice } from "@/lib/hogar/compare";
 import { AREA_LABEL, AREAS, STORE_LABEL, STORE_SOURCE, STORES, type HomeProduct } from "@/lib/hogar/types";
 import type { HomePricesSync } from "@/lib/hogar/refresh";
 import { dm, money, qtyLabel } from "./format";
+import { Thumb } from "./thumb";
 import { ProductDialog } from "./product-dialog";
 
 /** Catálogo: tus productos por rubro, con el precio de hoy en cada súper. */
@@ -51,8 +52,9 @@ export function Catalog({ products, sync, carrefour, canSave }: { products: Home
                 {items.map((p) => {
                   const best = cheapest(p, 1);
                   return (
-                    <li key={p.id} className="py-2.5">
-                      <button type="button" className="w-full text-left" onClick={() => canSave && setEdit(p)}>
+                    <li key={p.id} className="flex items-start gap-3 py-2.5">
+                      <Thumb src={p.imageUrl} />
+                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => canSave && setEdit(p)}>
                         <span className="flex items-start justify-between gap-2">
                           <span className="min-w-0 text-[15px] leading-snug">
                             {p.name}

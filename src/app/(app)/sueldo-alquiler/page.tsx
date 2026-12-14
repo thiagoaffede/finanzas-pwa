@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SalaryEstimator } from "@/components/forms/salary-estimator";
-import { RentCalculator } from "@/components/forms/rent-calculator";
+import { NoRentToggle, RentCalculator } from "@/components/forms/rent-calculator";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { loadFinanceContext, seniorityYears } from "@/lib/data/context";
@@ -98,6 +98,7 @@ export default async function SueldoAlquilerPage() {
           </ul>
         )}
       </Card>
+      {!ctx.rent && <NoRentToggle initial={ctx.settings.noRent ?? false} canSave={!ctx.demo} />}
       <RentCalculator
         initial={initialRent}
         indices={ctx.indices}

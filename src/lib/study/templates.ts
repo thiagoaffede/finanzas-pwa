@@ -25,7 +25,7 @@ export interface StudyTemplate {
   events: CourseTemplate["events"];
 }
 
-const EXAM_NOTE = "Exámenes ATI el jueves 17/12 y el viernes 18/12. Confirmá el día, el horario y el aula en el sitio de la UNS.";
+const EXAM_NOTE = "Exámenes ATI el jueves 18/02/2027 y el viernes 19/02/2027 (se pasaron de diciembre). Confirmá cuál es cada día, el horario y el aula en el sitio de la UNS.";
 
 const MATEMATICA: CourseTemplate = {
   name: "Matemática",
@@ -53,7 +53,7 @@ const MATEMATICA: CourseTemplate = {
     { group: "Actividades (p. 109-147)", name: "Actividades 3 · Funciones", detail: "p. 120", target: "2026-12-13" },
     { group: "Actividades (p. 109-147)", name: "Actividades 4 · Trigonometría", detail: "p. 128", target: "2026-12-13" },
   ],
-  events: [{ uid: "ati2026-examen-mat", kind: "examen", title: "Examen ATI Matemática", date: "2026-12-17", notes: EXAM_NOTE }],
+  events: [{ uid: "ati2026-examen-mat", kind: "examen", title: "Examen ATI Matemática", date: "2027-02-19", notes: EXAM_NOTE }],
 };
 
 const acp = (n: number, name: string, target: ISODate, group: string) => ({ name: `Bloque ${n} · ${name}`, group, detail: `Test de Seguimiento ${n} (TS${n})`, target });
@@ -81,7 +81,7 @@ const ACP: CourseTemplate = {
     acp(14, "Problemas resueltos V", "2026-12-13", P),
     acp(15, "Problemas propuestos V", "2026-12-13", P),
   ],
-  events: [{ uid: "ati2026-examen-acp", kind: "examen", title: "Examen ATI Análisis y Comprensión de Problemas", date: "2026-12-17", notes: EXAM_NOTE }],
+  events: [{ uid: "ati2026-examen-acp", kind: "examen", title: "Examen ATI Análisis y Comprensión de Problemas", date: "2027-02-18", notes: EXAM_NOTE }],
 };
 
 export const STUDY_TEMPLATES: StudyTemplate[] = [

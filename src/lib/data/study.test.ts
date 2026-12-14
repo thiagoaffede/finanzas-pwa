@@ -240,7 +240,7 @@ describe("repetidos", () => {
       { courseId: acp.id, position: 5, name: "Bloque 5", status: "en_curso", targetDate: "2026-12-02" },
     ]);
     const [b1] = await db.select().from(schema.studyBlocks).where(eqName("Bloque 1"));
-    await db.insert(schema.studyEvents).values({ courseId: acp.id, kind: "examen", title: "Examen ANÁLISIS", date: "2026-12-17" });
+    await db.insert(schema.studyEvents).values({ courseId: acp.id, kind: "examen", title: "Examen ANÁLISIS", date: "2027-02-18" });
     await db.insert(schema.studyNotes).values([
       { courseId: acp.id, blockId: b1.id, title: "Dudas", body: "<p>¿Qué es un dato implícito?</p>" },
       { courseId: acp.id, blockId: b1.id, title: "Dudas", body: "<p>¿Qué es un dato implícito?</p>", pinned: true },

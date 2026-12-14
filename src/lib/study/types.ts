@@ -138,7 +138,19 @@ export const ATTENDABLE_KINDS: readonly EventKind[] = ["examen", "consulta"];
 
 export const isAttendable = (e: Pick<StudyEvent, "kind">) => ATTENDABLE_KINDS.includes(e.kind);
 
-/** Las fechas que van al tablero, a los avisos y al ritmo: los plazos, y los encuentros que tildaste. */
-export function onAgenda<T extends Pick<StudyEvent, "kind" | "attending">>(events: T[]): T[] {
-  return events.filter((e) => !isAttendable(e) || e.attending);
+/**
+ * Las fechas que van al tablero, a los avisos y al ritmo: los plazos, y los encuentros que tildaste.
+ * Excepción: si un curso no tiene ningún examen tildado, su examen pendiente más lejano cuenta igual,
+ * para que el ritmo de estudio siempre tenga una fecha límite (destildarlo no lo esconde; cargale el resultado).
+ */
+export function onAgenda<T extends Pick<StudyEvent, "kind" | "attending"> & Partial<Pick<StudyEvent, "courseId" | "date" | "result">>>(events: T[]): T[] {
+  const withExam = new Set(events.filter((e) => e.kind === "examen" && e.attending && e.courseId).map((e) => e.courseId));
+  const fallback = new Map<string, T>();
+  for (const e of events) {
+    if (e.kind !== "examen" || e.attending || e.result || !e.courseId || !e.date || withExam.has(e.courseId)) continue;
+    const cur = fallback.get(e.courseId);
+    if (!cur || (cur.date ?? "") < e.date) fallback.set(e.courseId, e);
+  }
+  const extra = new Set(fallback.values());
+  return events.filter((e) => !isAttendable(e) || e.attending || extra.has(e));
 }

@@ -273,7 +273,9 @@ export default async function DashboardPage() {
                 {d.basis === "sueldo"
                   ? `Quedan ${s.daysLeft} días en el mes`
                   : d.nextIncome
-                    ? `Con la plata que tenés${s.incomeBeforeCents && d.nextIncome.sac ? ` más el aguinaldo del ${dateLabel(d.nextIncome.sac.date).slice(0, 5)} (${formatARS(s.incomeBeforeCents)})` : ""} hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
+                    ? s.incomeBefore
+                      ? `Con la plata que tenés hoy, hasta el ${s.incomeBefore.label} del ${dateLabel(s.incomeBefore.date).slice(0, 5)} (${s.daysLeft} ${s.daysLeft === 1 ? "día" : "días"})`
+                      : `Con la plata que tenés hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
                     : `Con la plata que tenés, hasta fin de mes (${s.daysLeft} días)`}
               </CardDescription>
             </div>
@@ -313,8 +315,8 @@ export default async function DashboardPage() {
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
-                    value={<RollingNumber cents={s.netIncomeCents + (s.incomeBeforeCents ?? 0)} />}
-                    hint={s.incomeBeforeCents ? `${formatARS(s.netIncomeCents)} en cuentas + aguinaldo` : "en tus cuentas"}
+                    value={<RollingNumber cents={s.netIncomeCents} />}
+                    hint="en tus cuentas"
                   />
                 ) : (
                   <Stat
@@ -352,6 +354,24 @@ export default async function DashboardPage() {
                 />
               </div>
             </>
+          )}
+          {d.basis === "saldo" && s.incomeBefore && d.nextIncome && (
+            <p className="mt-4 rounded-xl border border-border px-3 py-2 text-xs text-ink-2">
+              El {dateLabel(s.incomeBefore.date).slice(0, 5)} entra el {s.incomeBefore.label} (<span className="num">{formatARS(s.incomeBefore.amountCents)}</span>)
+              {s.incomeBefore.covered.length > 0 && (
+                <>
+                  : pagás {s.incomeBefore.covered.map((o) => `${o.label} (${formatARS(o.amountCents)})`).join(", ")}
+                </>
+              )}
+              {s.incomeBefore.leftCents > 0 ? (
+                <>
+                  {" "}y te quedan <span className="num font-medium text-ink">{formatARS(s.incomeBefore.leftCents)}</span> hasta el {dateLabel(d.nextIncome.salary.date).slice(0, 5)}: unos{" "}
+                  <span className="num font-medium text-ink">{formatARS(s.incomeBefore.perDayCents)}</span> por día.
+                </>
+              ) : (
+                <> y no te sobra nada hasta el {dateLabel(d.nextIncome.salary.date).slice(0, 5)}.</>
+              )}
+            </p>
           )}
           {d.basis === "saldo" && s.upcoming && s.upcoming.length > 0 && (
             <p className="mt-4 text-xs text-ink-3">

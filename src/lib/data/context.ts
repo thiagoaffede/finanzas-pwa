@@ -1,7 +1,7 @@
 import type { BillProvider, ISODate, PaymentMethod, YearMonth } from "@/types/finance";
 import type { PayslipTotals, ScaleEntry } from "@/lib/finance/commerce-union";
 import type { IndexData, RentContract } from "@/lib/finance/rent-adjustment";
-import { addMonths, lastDayOfMonth, monthOf, monthRange } from "@/lib/finance/dates";
+import { addMonths, lastDayOfMonth, monthOf } from "@/lib/finance/dates";
 import { estimateCommerceSalary, findScale } from "@/lib/finance/commerce-union";
 import { installmentPlan } from "@/lib/finance/cashflow";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -9,7 +9,8 @@ import type { Db } from "./db-type";
 import * as repo from "./repository";
 import { isSpendableAccount } from "./account-kinds";
 import * as demo from "@/lib/demo-data";
-import { PROVIDER_NAME } from "@/lib/labels";
+import { PROVIDER_NAME, isLoan } from "@/lib/labels";
+import { projectedVariableSpend } from "@/lib/finance/variable-spend";
 
 export { isSpendableAccount };
 
@@ -188,8 +189,8 @@ export interface FinanceContext {
 }
 
 /** Gastos que no son "variables del día a día": se pagan como cuota o resumen. */
-export function isVariableSpend(t: { paymentMethod: PaymentMethod; billId?: string | null; isIncome?: boolean }) {
-  return !t.isIncome && !t.billId && t.paymentMethod !== "cuotas" && t.paymentMethod !== "tarjeta";
+export function isVariableSpend(t: { paymentMethod: PaymentMethod; billId?: string | null; isIncome?: boolean; category?: string | null }) {
+  return !t.isIncome && !t.billId && t.paymentMethod !== "cuotas" && t.paymentMethod !== "tarjeta" && !isLoan(t.category);
 }
 
 
@@ -311,12 +312,11 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
   // En pantalla: lo impago y lo que vence este mes.
   const bills = allBills.filter((b) => !b.paid || monthOf(b.dueDate) === month);
 
-  const prevMonths = new Set(monthRange(addMonths(month, -3), 3));
-  const prevVariable = prevTx.filter((t) => !t.isIncome && isVariableSpend(t) && prevMonths.has(monthOf(t.date)));
-  const monthsWithData = new Set(prevVariable.map((t) => monthOf(t.date))).size;
-  const avgVariableSpendCents = monthsWithData
-    ? Math.round(prevVariable.reduce((s, t) => s + t.amountCents - t.owedCents, 0) / monthsWithData)
-    : 0;
+  // Ritmo de gasto variable desde que hay datos (los 3 meses anteriores y lo que va de este).
+  const avgVariableSpendCents = projectedVariableSpend(
+    [...prevTx, ...txRows].filter((t) => isVariableSpend(t)).map((t) => ({ date: t.date, cents: t.amountCents - t.owedCents })),
+    today,
+  );
 
   const income = resolveNetIncome(settings, payslips, profile, scales, today);
   const movements: TxView[] = txRows.map(toTxView);

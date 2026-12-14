@@ -1,5 +1,6 @@
 import type { ISODate } from "@/types/finance";
 import { addDays } from "./dates";
+import { isLoan } from "@/lib/labels";
 
 export interface WeeklyRow {
   date: ISODate;
@@ -27,7 +28,7 @@ export function weeklySummary(rows: WeeklyRow[], today: ISODate): { title: strin
   if (isoWeekday(today) !== 1) return null;
   const weekStart = addDays(today, -7);
   const mine = (r: WeeklyRow) => Math.max(0, r.amountCents - (r.owedCents ?? 0));
-  const spend = rows.filter((r) => !r.isIncome && !r.billId && r.date < today);
+  const spend = rows.filter((r) => !r.isIncome && !r.billId && !isLoan(r.category) && r.date < today);
 
   const week = spend.filter((r) => r.date >= weekStart);
   const totalCents = week.reduce((s, r) => s + mine(r), 0);

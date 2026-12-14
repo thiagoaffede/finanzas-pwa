@@ -15,8 +15,9 @@ import { dateLabel, monthLabel } from "@/lib/labels";
 import type { PaymentMethod } from "@/types/finance";
 import { Segmented } from "@/components/ui/segmented";
 import { toast } from "@/lib/ui/toast";
+import { LOAN_CATEGORY } from "@/lib/labels";
 
-export const CATEGORIES = ["Comida", "Hogar", "Traslados", "Salud", "Deporte", "Salidas", "Ropa", "Servicios", "Suscripciones", "Educación", "Facultad", "Regalos", "Otros"];
+export const CATEGORIES = ["Comida", "Hogar", "Traslados", "Salud", "Deporte", "Salidas", "Ropa", "Servicios", "Suscripciones", "Educación", "Facultad", "Regalos", LOAN_CATEGORY, "Otros"];
 
 export const FREQUENCIES: { months: number; label: string }[] = [
   { months: 1, label: "Todos los meses" },
@@ -63,6 +64,7 @@ export function QuickExpense({
   const params = useSearchParams();
   const [income, setIncome] = useState(false);
   const [isSalary, setIsSalary] = useState(false);
+  const [isLoanIn, setIsLoanIn] = useState(false);
   const [accountId, setAccountId] = useState("");
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState("");
@@ -112,6 +114,7 @@ export function QuickExpense({
 
   function toggleSalary(on: boolean) {
     setIsSalary(on);
+    if (on) setIsLoanIn(false);
     if (on && salary) {
       setAmount(salary.amountCents);
       setDescription(`Sueldo ${monthLabel(salary.period)}`);
@@ -205,7 +208,7 @@ export function QuickExpense({
       item: description || null,
       owedByName: !income && owedBy ? owedBy : null,
       owedCents: !income && owedBy ? owed : 0,
-      category: income ? (isSalary ? "Sueldo" : "Ingresos") : category,
+      category: income ? (isSalary ? "Sueldo" : isLoanIn ? LOAN_CATEGORY : "Ingresos") : category,
       accountId: accountId || null,
       notes: null,
       salaryPeriod: income && isSalary && salary ? salary.period : null,
@@ -258,6 +261,19 @@ export function QuickExpense({
               {isSalary && !salary && <span className="block text-[11px] text-ink-3">No tengo un estimado: cargá lo que cobraste.</span>}
             </span>
             <input type="checkbox" role="switch" className="switch" checked={isSalary} onChange={(e) => toggleSalary(e.target.checked)} />
+          </label>
+        )}
+        {income && !isSalary && (
+          <label className="col-span-2 flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-2.5 text-sm sm:col-span-4">
+            <span className="min-w-0 flex-1">
+              Es un préstamo
+              <span className="block text-[11px] text-ink-3">
+                {isLoanIn
+                  ? "Suma a la cuenta, pero no cuenta como ingreso. Cuando lo devuelvas, cargalo como gasto en la categoría Préstamos."
+                  : "Plata que te prestaron y vas a devolver."}
+              </span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={isLoanIn} onChange={(e) => setIsLoanIn(e.target.checked)} />
           </label>
         )}
         <Field label="Monto" className="col-span-2 sm:col-span-1">

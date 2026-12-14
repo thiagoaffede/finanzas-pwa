@@ -156,3 +156,27 @@ describe("tablero: lo que ya separaste para objetivos", () => {
     expect(d.safe.goalContributionsCents).toBe(0);
   });
 });
+
+describe("aguinaldo antes del sueldo", () => {
+  const account = { id: "a", name: "Banco", kind: "banco" as const, openingBalanceCents: 0, balanceSetAt: "", balanceCents: 0, currency: "ARS" as const, closingDay: null, dueDay: null };
+  const base = () => {
+    const c = ctxFor("2026-12-14");
+    return { ...c, demo: false, bills: [], installments: [], goals: [], rent: null, transactions: [], movements: [], accounts: [account], settings: { ...c.settings, bufferCents: 0 } };
+  };
+  const sac = Math.round((500_000_00 * 44) / 184);
+
+  it("se suma a lo que podés gastar hasta el cobro", () => {
+    const d = buildDashboard(base());
+    expect(d.basis).toBe("saldo");
+    expect(d.safe.incomeBeforeCents).toBe(sac);
+    expect(d.safe.remainingCents).toBe(sac);
+  });
+
+  it("cuando cargás el aguinaldo, deja de sumarse (no se cuenta dos veces)", () => {
+    const got = { id: "s", date: "2026-12-18", description: "Aguinaldo", category: "Ingresos", amountCents: sac, isIncome: true, paymentMethod: "transferencia" as const, installments: 1, owedCents: 0, reimbursedCents: 0 };
+    const ctx = { ...base(), today: "2026-12-18", movements: [got] } as unknown as FinanceContext;
+    expect(nextIncome(ctx).sac).toBeNull();
+    expect(buildDashboard(ctx).safe.incomeBeforeCents).toBe(0);
+    expect(projectCashflow(buildCashflowInput(ctx)).months[0].incomeCents).toBe(0);
+  });
+});

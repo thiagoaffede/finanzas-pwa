@@ -13,7 +13,7 @@ import { CATEGORIES } from "./quick-expense";
 import { send } from "@/lib/client-api";
 import { formatARS } from "@/lib/finance/money";
 import { scaleBudgets, type BudgetRow } from "@/lib/finance/budget";
-import { dateLabel } from "@/lib/labels";
+import { dateLabel, isLoan } from "@/lib/labels";
 
 /** Lo que entra este mes y cuánto alcanza para los topes (ver incomeBudget). */
 export interface IncomeBudget {
@@ -159,7 +159,7 @@ export function BudgetManager({
 
 function BudgetEditor({ limits, spent, availableCents, onClose }: { limits: Record<string, number>; spent: Record<string, number>; availableCents: number; onClose: () => void }) {
   const router = useRouter();
-  const cats = [...new Set([...CATEGORIES.filter((c) => c !== "Otros"), ...Object.keys(limits), ...Object.keys(spent), "Otros"])];
+  const cats = [...new Set([...CATEGORIES.filter((c) => c !== "Otros"), ...Object.keys(limits), ...Object.keys(spent), "Otros"])].filter((c) => !isLoan(c));
   const [values, setValues] = useState<Record<string, number>>(() => Object.fromEntries(cats.map((c) => [c, limits[c] ?? 0])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

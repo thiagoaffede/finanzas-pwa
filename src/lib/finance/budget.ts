@@ -1,5 +1,6 @@
 import type { Cents, ISODate } from "@/types/finance";
 import { daysInMonth, monthOf, parseISODate } from "./dates";
+import { isLoan } from "@/lib/labels";
 
 /**
  * Presupuesto mensual por categoría.
@@ -40,7 +41,7 @@ export function budgetExpenses(
   monthCuotas: { category: string; amountCents: Cents; owedCents?: Cents }[],
 ) {
   return [
-    ...expenses.filter((e) => !e.isIncome && !isMultiCuota(e)).map(({ category, amountCents, owedCents }) => ({ category, amountCents, owedCents })),
+    ...expenses.filter((e) => !e.isIncome && !isMultiCuota(e) && !isLoan(e.category)).map(({ category, amountCents, owedCents }) => ({ category, amountCents, owedCents })),
     ...monthCuotas,
   ];
 }

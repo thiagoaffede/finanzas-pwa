@@ -254,7 +254,7 @@ export default async function DashboardPage() {
                 {d.basis === "sueldo"
                   ? `Quedan ${s.daysLeft} días en el mes`
                   : d.nextIncome
-                    ? `Con la plata que tenés hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
+                    ? `Con la plata que tenés${s.incomeBeforeCents && d.nextIncome.sac ? ` más el aguinaldo del ${dateLabel(d.nextIncome.sac.date).slice(0, 5)} (${formatARS(s.incomeBeforeCents)})` : ""} hasta tu cobro del ${dateLabel(d.nextIncome.salary.date)} (${s.daysLeft} días)`
                     : `Con la plata que tenés, hasta fin de mes (${s.daysLeft} días)`}
               </CardDescription>
             </div>
@@ -294,8 +294,8 @@ export default async function DashboardPage() {
                 {d.basis === "saldo" ? (
                   <Stat
                     label="Plata disponible"
-                    value={<RollingNumber cents={s.netIncomeCents} />}
-                    hint="en tus cuentas"
+                    value={<RollingNumber cents={s.netIncomeCents + (s.incomeBeforeCents ?? 0)} />}
+                    hint={s.incomeBeforeCents ? `${formatARS(s.netIncomeCents)} en cuentas + aguinaldo` : "en tus cuentas"}
                   />
                 ) : (
                   <Stat

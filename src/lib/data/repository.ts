@@ -472,6 +472,16 @@ export async function listTransactions(db: Db, opts: { month?: YearMonth; from?:
     .limit(opts.limit ?? 1000);
 }
 
+/** Gastos que alguien te debe (todo o parte) y todavía no te devolvió, de cualquier mes. */
+export async function listPendingOwed(db: Db, limit = 200) {
+  return db
+    .select()
+    .from(s.transactions)
+    .where(and(eq(s.transactions.isIncome, false), sql`${s.transactions.owedCents} > ${s.transactions.reimbursedCents}`))
+    .orderBy(desc(s.transactions.date))
+    .limit(limit);
+}
+
 /** Detalle y categoría de los gastos del último año (para sugerir la categoría de los nuevos). */
 export async function categoryHistory(db: Db, since: ISODate) {
   return db

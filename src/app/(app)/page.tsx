@@ -23,7 +23,7 @@ import { MonthCalendar } from "@/components/dashboard/month-calendar";
 import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
-import { buildDashboard, cashflowSummary, dueItems, moneyPlan } from "@/lib/dashboard";
+import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson } from "@/lib/dashboard";
 import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -159,6 +159,14 @@ export default async function DashboardPage() {
           href: "/planificacion",
         }]
       : []),
+    // Lo que te deben (de cualquier mes), una línea por persona.
+    ...owedByPerson(ctx.pendingOwed).map((p) => ({
+      id: `owed-${p.name.toLowerCase()}`,
+      tone: "accent" as const,
+      title: `${p.name} te debe ${formatARS(p.pendingCents)}`,
+      text: p.items.map((i) => `${i.description} (${dateLabel(i.date).slice(0, 5)})`).join(" · "),
+      href: "/movimientos",
+    })),
     ...(backupDue
       ? [{
           id: "backup",

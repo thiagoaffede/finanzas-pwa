@@ -69,6 +69,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
         transfers={transfers}
         filters={filters}
         categoryHints={categoryHints}
+        pendingOwed={filters ? undefined : ctx.pendingOwed}
         month={ctx.month}
         budgets={budgetSummary(ctx).rows.map(({ category, limitCents, spentCents }) => ({ category, limitCents, spentCents }))}
         canSave={!ctx.demo}

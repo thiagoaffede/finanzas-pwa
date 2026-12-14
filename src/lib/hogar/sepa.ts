@@ -40,7 +40,10 @@ export function latestResource(pkg: unknown): { url: string; modified: string } 
 export function makeProductParser(sucursal: string, onRow: (r: SepaRow) => void) {
   let header: string[] | null = null;
   let idx: Record<string, number> = {};
+  const tag = `|${sucursal}|`;
   return (line: string) => {
+    // Casi todas las filas son de otras sucursales: se descartan sin partirlas.
+    if (header && !line.includes(tag)) return;
     const clean = line.replace(/^﻿/, "").replace(/\r$/, "");
     if (!clean) return;
     const cols = clean.split("|");
@@ -82,11 +85,13 @@ function lineSplitter(onLine: (l: string) => void) {
 /**
  * Lee el zip del día en streaming: entra al zip de la cadena (`comercio-sepa-<id>_`) y de ahí a productos.csv,
  * y devuelve solo las filas de la sucursal. También devuelve la fecha de los datos (carpeta YYYY-MM-DD del zip).
+ * Corta la descarga apenas termina productos.csv de la cadena, así no baja el resto del archivo.
  */
 export async function extractSepaStore(body: ReadableStream<Uint8Array>, opts: { comercio: string; sucursal: string }): Promise<{ date: ISODate | null; rows: SepaRow[] }> {
   const rows: SepaRow[] = [];
   let date: ISODate | null = null;
   let found = false;
+  let complete = false;
   let error: unknown = null;
   const chainRe = new RegExp(`comercio-sepa-${opts.comercio}_`);
 
@@ -103,7 +108,10 @@ export async function extractSepaStore(body: ReadableStream<Uint8Array>, opts: {
       const split = lineSplitter(makeProductParser(opts.sucursal, (r) => rows.push(r)));
       g.ondata = (err, chunk, final) => {
         if (err) error = err;
-        else split(chunk, final);
+        else {
+          split(chunk, final);
+          if (final) complete = true;
+        }
       };
       g.start();
     };
@@ -123,6 +131,10 @@ export async function extractSepaStore(body: ReadableStream<Uint8Array>, opts: {
     }
     outer.push(value);
     if (error) break;
+    if (complete) {
+      await reader.cancel().catch(() => {});
+      break;
+    }
   }
   if (error) throw error instanceof Error ? error : new Error(String(error));
   if (!found) throw new Error(`El archivo de SEPA no trae la cadena ${opts.comercio}.`);

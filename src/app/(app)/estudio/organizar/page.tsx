@@ -34,7 +34,7 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
   const today = todayAR();
   const canSave = hasDatabase();
   const data: StudyData = canSave ? await loadStudy(getDb(), today) : demoStudy(today);
-  const { courses, events, sessions, notes, tasks } = data;
+  const { courses, events, sessions, notes, tasks, classes } = data;
   const courseOpts = courses.map((c) => ({ id: c.id, name: c.name, blocks: c.blocks.map(({ id, name }) => ({ id, name })) }));
   const pendingTasks = tasks.filter((t) => !t.done).length;
   const openDoubts = notes.filter((n) => n.kind === "duda" && !n.resolved).length;
@@ -85,7 +85,7 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
 
       {tab === "semana" && (
         <WeekPlanner
-          days={buildWeek(monday, { events: onAgenda(events), courses, tasks, sessions })}
+          days={buildWeek(monday, { events: onAgenda(events), courses, tasks, sessions, classes })}
           unplanned={unplannedTasks(tasks, monday)}
           courses={courseOpts}
           today={today}

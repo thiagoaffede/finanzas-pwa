@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Flame, NotebookPen } from "lucide-react";
+import { Flame, GraduationCap, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +78,11 @@ export default async function EstudioPage() {
     <div className="space-y-6">
       <PageHeader title="Estudio" description="Tus ATI: temas, ritmo hasta el examen, fechas, tareas, anotador, pomodoro y errores.">
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/estudio/carrera">
+              <GraduationCap className="h-3.5 w-3.5" /> Carrera
+            </Link>
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/estudio/organizar">
               <NotebookPen className="h-3.5 w-3.5" /> Organizar

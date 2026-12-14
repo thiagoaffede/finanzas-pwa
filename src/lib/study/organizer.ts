@@ -1,6 +1,7 @@
 import type { ISODate } from "@/types/finance";
 import { addDays } from "@/lib/finance/dates";
 import { htmlToText } from "./rich-text";
+import { classesOn, type StudyClass } from "./career";
 import type { StudyBlock, StudyEvent, StudyNote, StudyTask } from "./types";
 
 /** Día en que una tarea "cae": el que planificaste o, si no, la fecha límite. */
@@ -51,6 +52,8 @@ export interface PlanDay {
   /** Temas que te propusiste tener aprobados ese día (sin aprobar todavía). */
   targets: (StudyBlock & { courseName: string })[];
   tasks: StudyTask[];
+  /** Clases de cursada de ese día. */
+  classes: StudyClass[];
   minutes: number;
 }
 
@@ -66,6 +69,7 @@ export function buildWeek(
     courses: { id: string; name: string; blocks: StudyBlock[] }[];
     tasks: StudyTask[];
     sessions: { date: ISODate; minutes: number }[];
+    classes?: StudyClass[];
   },
 ): PlanDay[] {
   // Un tema que ya tiene su tarea no se repite como meta.
@@ -77,6 +81,7 @@ export function buildWeek(
       events: data.events.filter((e) => e.date === date || (e.endDate != null && e.date < date && date <= e.endDate)),
       targets: data.courses.flatMap((c) => c.blocks.filter((b) => b.targetDate === date && b.status !== "aprobado" && !withTask.has(b.id)).map((b) => ({ ...b, courseName: c.name }))),
       tasks: data.tasks.filter((t) => taskDay(t) === date).sort((a, b) => Number(a.done) - Number(b.done) || Number(b.important) - Number(a.important)),
+      classes: classesOn(data.classes ?? [], date),
       minutes: data.sessions.filter((s) => s.date === date).reduce((a, s) => a + s.minutes, 0),
     };
   });

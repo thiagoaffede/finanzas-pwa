@@ -73,6 +73,7 @@ export interface HomeProduct {
   vitalSku: string | null;
   vitalPackUnits: number | null;
   vitalByPack: boolean;
+  imageUrl: string | null;
   lastPaidCents: number | null;
   notes: string | null;
   /** Último precio conocido en cada súper. */

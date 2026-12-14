@@ -17,6 +17,9 @@ const productFields = {
   vitalSku: code.nullish(),
   vitalPackUnits: z.number().int().min(1).max(1000).nullish(),
   vitalByPack: z.boolean(),
+  imageUrl: text(500)
+    .refine((v) => !v || /^https:\/\//i.test(v), "Foto: link https")
+    .nullish(),
   notes: text(300).nullish(),
 };
 export const productInput = z.object({

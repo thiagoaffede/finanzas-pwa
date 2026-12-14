@@ -8,6 +8,8 @@ export interface SearchOption {
   brand: string | null;
   ean: string | null;
   hits: Partial<Record<Store, StoreHit>>;
+  /** Foto: la de Vital o Carrefour (vienen chicas), si no la de la Coope. */
+  imageUrl: string | null;
   /** El precio más bajo entre los súper que lo tienen (promo incluida). */
   bestCents: number | null;
   bestStore: Store | null;
@@ -32,9 +34,10 @@ export function groupHits(results: Partial<Record<Store, StoreHit[]>>, term: str
   for (const store of STORES) {
     for (const h of results[store] ?? []) {
       const key = h.ean ? `ean:${h.ean}` : `${store}:${h.code}`;
-      const opt = byKey.get(key) ?? { key, name: tidyName(h.name), brand: h.brand, ean: h.ean, hits: {}, bestCents: null, bestStore: null };
+      const opt = byKey.get(key) ?? { key, name: tidyName(h.name), brand: h.brand, ean: h.ean, hits: {}, imageUrl: null, bestCents: null, bestStore: null };
       if (opt.hits[store]) continue;
       opt.hits[store] = h;
+      if (h.imageUrl && (!opt.imageUrl || opt.hits.coope?.imageUrl === opt.imageUrl)) opt.imageUrl = h.imageUrl;
       const c = effective(h);
       if (c != null && (opt.bestCents == null || c < opt.bestCents)) {
         opt.bestCents = c;

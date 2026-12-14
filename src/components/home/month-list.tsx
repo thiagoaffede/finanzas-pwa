@@ -17,7 +17,9 @@ import { AREA_LABEL, STORE_LABEL, STORES, type HomeList, type HomeListItem, type
 import type { ISODate } from "@/types/finance";
 import { dm, money, qtyLabel } from "./format";
 import { ProductDialog } from "./product-dialog";
-import { QuickAdd } from "./quick-add";
+import { LinkItemDialog, QuickAdd } from "./quick-add";
+import { PresetDialog } from "./preset-dialog";
+import { Thumb } from "./thumb";
 
 export interface AccountOpt {
   id: string;
@@ -31,6 +33,8 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
   const [newProduct, setNewProduct] = useState<string | null>(null);
   const [edit, setEdit] = useState<HomeProduct | null>(null);
   const [checkout, setCheckout] = useState(false);
+  const [linking, setLinking] = useState<HomeListItem | null>(null);
+  const [presets, setPresets] = useState(false);
   const [budgetEdit, setBudgetEdit] = useState(false);
 
   const open = list.items.filter((i) => i.status !== "comprado");
@@ -67,7 +71,17 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
           </p>
         </div>
 
-        {canSave && <QuickAdd list={list} products={products} onManual={setNewProduct} />}
+        {canSave && (
+          <>
+            <QuickAdd list={list} products={products} onManual={setNewProduct} />
+            <p className="-mt-2 mb-4 px-1 text-xs text-ink-3">
+              ¿Arrancás de cero?{" "}
+              <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => setPresets(true)}>
+                Usar una lista prearmada
+              </button>
+            </p>
+          </>
+        )}
 
         <CollapsibleSection title="Para comprar" count={open.length} open>
           {open.length === 0 ? (
@@ -75,7 +89,7 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
           ) : (
             <ul className={TODO_LIST}>
               {open.map((i) => (
-                <ItemRow key={`${i.id}-${i.status}`} item={i} product={productOf(i)} canSave={canSave} onPatch={patch} onRemove={remove} onEdit={setEdit} />
+                <ItemRow key={`${i.id}-${i.status}`} item={i} product={productOf(i)} canSave={canSave} onPatch={patch} onRemove={remove} onEdit={setEdit} onLink={setLinking} />
               ))}
             </ul>
           )}
@@ -168,6 +182,8 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
 
       {newProduct != null && <ProductDialog initialName={newProduct} addToMonth onClose={() => setNewProduct(null)} />}
       {edit && <ProductDialog product={edit} onClose={() => setEdit(null)} />}
+      {linking && <LinkItemDialog item={linking} products={products} onClose={() => setLinking(null)} />}
+      {presets && <PresetDialog list={list} onClose={() => setPresets(false)} />}
       {checkout && <CheckoutDialog list={list} items={cart} productOf={productOf} accounts={accounts} today={today} onClose={() => setCheckout(false)} />}
       {budgetEdit && <BudgetDialog list={list} onClose={() => setBudgetEdit(false)} />}
     </div>
@@ -181,6 +197,7 @@ function ItemRow({
   onPatch,
   onRemove,
   onEdit,
+  onLink,
 }: {
   item: HomeListItem;
   product: HomeProduct | null;
@@ -188,6 +205,8 @@ function ItemRow({
   onPatch: (i: HomeListItem, body: Record<string, unknown>) => void;
   onRemove: (i: HomeListItem) => void;
   onEdit: (p: HomeProduct) => void;
+  /** Renglón sin producto (por ejemplo, de una lista prearmada): elegir cuál comprar. */
+  onLink: (i: HomeListItem) => void;
 }) {
   // Se marca al toque; cuando vuelve el dato guardado, la fila se rearma con su estado (key con el estado).
   const [inCart, setInCart] = useState(item.status === "carrito");
@@ -207,9 +226,10 @@ function ItemRow({
             onPatch(item, { status: inCart ? "pendiente" : "carrito" });
           }}
         />
+        <Thumb src={product?.imageUrl} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <button type="button" className="min-w-0 text-left text-[15px] leading-snug hover:underline disabled:no-underline" disabled={!product || !canSave} onClick={() => product && onEdit(product)}>
+            <button type="button" className="min-w-0 text-left text-[15px] leading-snug hover:underline disabled:no-underline" disabled={!canSave} onClick={() => (product ? onEdit(product) : onLink(item))}>
               {item.name}
               {product && <span className="ml-1.5 text-xs text-ink-3">{AREA_LABEL[product.area]}</span>}
             </button>
@@ -231,6 +251,11 @@ function ItemRow({
               })}
               {Object.keys(product.prices).length === 0 && <span className="text-xs text-ink-3">Sin precios todavía: tocá el nombre para vincularlo.</span>}
             </div>
+          )}
+          {!product && canSave && (
+            <button type="button" className="mt-1 text-xs text-accent underline-offset-2 hover:underline" onClick={() => onLink(item)}>
+              Elegir cuál comprar y ver precios
+            </button>
           )}
           {canSave && (
             <div className="mt-1.5 flex items-center gap-1">

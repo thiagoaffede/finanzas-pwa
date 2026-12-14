@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { SUMMARY_PREFIX } from "@/lib/study/types";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
@@ -7,6 +7,8 @@ import { addDays } from "@/lib/finance/dates";
 import type { EventSource, StudyBlock, StudyCourse, StudyEvent, StudyMistake, StudyNote, StudySession, StudyTask } from "@/lib/study/types";
 import type { BlockInput, BlockPatch, CourseInput, CoursePatch, EventInput, EventPatch, MistakeInput, MistakePatch, NoteInput, NotePatch, SessionInput, TaskInput, TaskPatch } from "@/lib/study/schemas";
 import type { CourseTemplate, StudyTemplate } from "@/lib/study/templates";
+import type { StudyClass, SubjectStatus } from "@/lib/study/career";
+import type { ClassInput, ClassPatch, SubjectPatch } from "@/lib/study/schemas";
 import type { MoodleSnapshot } from "@/lib/study/moodle-snapshot";
 import { blockKey, norm, planStudyDedupe, type StudyRows } from "@/lib/study/dedupe";
 
@@ -490,8 +492,96 @@ export async function facultySpend(db: Db, from: ISODate): Promise<{ date: ISODa
 }
 
 /** Todo lo que muestra la página Estudio. */
+// ─── Carrera: materias del plan y horarios ──────────────────────────────────
+export interface SubjectRecord {
+  code: string;
+  status: SubjectStatus;
+  term: string | null;
+  grade: number | null;
+  notes: string | null;
+}
+
+export async function listSubjects(db: Db): Promise<SubjectRecord[]> {
+  const rows = await db.select().from(s.studySubjects);
+  return rows.map((r) => ({ code: r.code, status: r.status as SubjectStatus, term: r.term, grade: r.grade, notes: r.notes }));
+}
+
+/** Guarda el estado de una materia (crea el registro la primera vez). */
+export async function saveSubject(db: Db, code: string, patch: SubjectPatch) {
+  const values = {
+    ...(patch.status !== undefined && { status: patch.status }),
+    ...(patch.term !== undefined && { term: patch.term }),
+    ...(patch.grade !== undefined && { grade: patch.grade }),
+    ...(patch.notes !== undefined && { notes: patch.notes }),
+  };
+  const [row] = await db
+    .insert(s.studySubjects)
+    .values({ code, ...values })
+    .onConflictDoUpdate({ target: s.studySubjects.code, set: { ...values, updatedAt: new Date() } })
+    .returning();
+  return row;
+}
+
+type ClassRow = typeof s.studyClasses.$inferSelect;
+const toClass = (r: ClassRow): StudyClass => ({
+  id: r.id,
+  subjectCode: r.subjectCode,
+  title: r.title,
+  kind: r.kind as StudyClass["kind"],
+  weekday: r.weekday,
+  startTime: r.startTime,
+  endTime: r.endTime,
+  place: r.place,
+  startsOn: r.startsOn,
+  endsOn: r.endsOn,
+  notes: r.notes,
+});
+
+/** Clases semanales que siguen vigentes desde `from` (o todas). */
+export async function listClasses(db: Db, from?: ISODate): Promise<StudyClass[]> {
+  const rows = await db
+    .select()
+    .from(s.studyClasses)
+    .where(from ? or(isNull(s.studyClasses.endsOn), gte(s.studyClasses.endsOn, from)) : undefined)
+    .orderBy(asc(s.studyClasses.weekday), asc(s.studyClasses.startTime));
+  return rows.map(toClass);
+}
+
+export async function createClass(db: Db, input: ClassInput) {
+  const [row] = await db
+    .insert(s.studyClasses)
+    .values({
+      subjectCode: input.subjectCode ?? null,
+      title: input.title,
+      kind: input.kind,
+      weekday: input.weekday,
+      startTime: input.startTime,
+      endTime: input.endTime,
+      place: input.place ?? null,
+      startsOn: input.startsOn ?? null,
+      endsOn: input.endsOn ?? null,
+      notes: input.notes ?? null,
+    })
+    .returning();
+  return toClass(row);
+}
+
+export async function updateClass(db: Db, id: string, patch: ClassPatch) {
+  const [row] = await db
+    .update(s.studyClasses)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(s.studyClasses.id, id))
+    .returning();
+  return row ? toClass(row) : null;
+}
+
+export async function deleteClass(db: Db, id: string) {
+  const rows = await db.delete(s.studyClasses).where(eq(s.studyClasses.id, id)).returning({ id: s.studyClasses.id });
+  return rows.length > 0;
+}
+
 export async function loadStudy(db: Db, today: ISODate) {
-  const [courses, events, sessions, mistakes, spend, notes, tasks] = await Promise.all([
+  const [courses, events, sessions, mistakes, spend, notes, tasks, classes] = await Promise.all([
     listCourses(db),
     listEvents(db, { from: addDays(today, -60) }),
     listSessions(db, addDays(today, -60)),
@@ -499,8 +589,9 @@ export async function loadStudy(db: Db, today: ISODate) {
     facultySpend(db, `${today.slice(0, 4)}-01-01`),
     listNotes(db),
     listTasks(db, addDays(today, -14)),
+    listClasses(db, addDays(today, -7)),
   ]);
-  return { courses, events, sessions, mistakes, spend, notes, tasks };
+  return { courses, events, sessions, mistakes, spend, notes, tasks, classes };
 }
 export type StudyData = Awaited<ReturnType<typeof loadStudy>>;
 

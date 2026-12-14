@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BLOCK_STATUSES, COURSE_KINDS, COURSE_STATUSES, EVENT_KINDS, EXAM_RESULTS, NOTE_KINDS } from "./types";
+import { CLASS_KINDS, SUBJECT_STATUSES } from "./career";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha YYYY-MM-DD");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
@@ -149,3 +150,32 @@ export type TaskPatch = z.infer<typeof taskPatch>;
 
 /** Crear tareas a partir de los temas con fecha objetivo hasta `until`. */
 export const tasksFromBlocksInput = z.object({ until: isoDate });
+
+// ─── Carrera ────────────────────────────────────────────────────────────────
+export const subjectPatch = z.object({
+  status: z.enum(SUBJECT_STATUSES).optional(),
+  term: text(20).nullable().optional(),
+  grade: z.number().int().min(1).max(10).nullable().optional(),
+  notes: text(500).nullable().optional(),
+});
+export type SubjectPatch = z.infer<typeof subjectPatch>;
+
+const classFields = {
+  subjectCode: text(20).nullish(),
+  title: text(120).min(1),
+  kind: z.enum(CLASS_KINDS).default("teorico_practica"),
+  weekday: z.number().int().min(1).max(7),
+  startTime: time,
+  endTime: time,
+  place: text(120).nullish(),
+  startsOn: isoDate.nullish(),
+  endsOn: isoDate.nullish(),
+  notes: text(500).nullish(),
+};
+export const classInput = z
+  .object(classFields)
+  .refine((v) => v.startTime < v.endTime, { message: "La clase tiene que terminar después de empezar", path: ["endTime"] })
+  .refine((v) => !v.startsOn || !v.endsOn || v.startsOn <= v.endsOn, { message: "El cuatrimestre termina antes de empezar", path: ["endsOn"] });
+export type ClassInput = z.infer<typeof classInput>;
+export const classPatch = z.object(classFields).partial();
+export type ClassPatch = z.infer<typeof classPatch>;

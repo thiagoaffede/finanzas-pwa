@@ -52,8 +52,22 @@ export interface SafeToSpendResult {
   status: SafeToSpendStatus;
   /** Vencimientos del mes que viene que caen antes del cobro: no se restan, se avisan. */
   upcoming?: Obligation[];
-  /** Lo que se sumó por entrar antes del próximo cobro (aguinaldo). */
-  incomeBeforeCents?: Cents;
+  /** Lo que entra antes del próximo cobro (aguinaldo): no se suma a lo de hoy, se muestra aparte. */
+  incomeBefore?: IncomeBeforeResult;
+}
+
+export interface IncomeBeforeResult {
+  label: string;
+  date: ISODate;
+  amountCents: Cents;
+  /** Vencimientos que caen desde ese día y se pagan con esa plata. */
+  covered: Obligation[];
+  coveredCents: Cents;
+  /** Lo que queda de esa plata después de esos vencimientos. */
+  leftCents: Cents;
+  /** Desde ese día hasta el cobro: cuánto por día. */
+  perDayCents: Cents;
+  daysLeft: number;
 }
 
 export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
@@ -112,8 +126,11 @@ export interface SafeFromBalanceInput {
   obligations: Obligation[];
   goalContributionsCents: Cents;
   bufferCents?: Cents;
-  /** Lo que seguro entra antes del próximo cobro (p. ej. el aguinaldo): se suma a lo disponible. */
-  incomeBeforeCents?: Cents;
+  /**
+   * Lo que entra antes del próximo cobro (p. ej. el aguinaldo). No se suma a la plata de hoy: hasta ese día
+   * se reparte lo que tenés; los vencimientos desde ese día se pagan con esa plata y lo que sobra se muestra aparte.
+   */
+  incomeBefore?: { label: string; date: ISODate; amountCents: Cents };
 }
 
 /**
@@ -125,14 +142,25 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
   // Solo lo que vence este mes (o ya venció): lo del mes que viene se paga con el próximo sueldo.
   const monthEnd = lastDayOfMonth(month);
   const cutoff = input.untilDate < monthEnd ? input.untilDate : monthEnd;
-  const pending = input.obligations.filter((o) => !o.paid && o.dueDate <= cutoff);
+  const inc = input.incomeBefore && input.incomeBefore.date >= input.today && input.incomeBefore.date <= input.untilDate ? input.incomeBefore : null;
+  const due = input.obligations.filter((o) => !o.paid && o.dueDate <= cutoff);
+  // Con un cobro antes del sueldo, lo que vence desde ese día se paga con esa plata, no con la de hoy.
+  const pending = inc ? due.filter((o) => o.dueDate < inc.date) : due;
+  const covered = inc ? due.filter((o) => o.dueDate >= inc.date) : [];
   const upcoming = input.obligations.filter((o) => !o.paid && o.dueDate > cutoff && o.dueDate <= input.untilDate);
   const pendingObligationsCents = pending.reduce((s, o) => s + o.amountCents, 0);
   const bufferCents = input.bufferCents ?? 0;
-  const incomeBeforeCents = input.incomeBeforeCents ?? 0;
-  const availableMonthCents = input.balanceCents + incomeBeforeCents - pendingObligationsCents - input.goalContributionsCents - bufferCents;
+  const availableMonthCents = input.balanceCents - pendingObligationsCents - input.goalContributionsCents - bufferCents;
   const remainingCents = availableMonthCents;
-  const daysLeft = Math.max(1, diffDays(input.today, input.untilDate) + 1);
+  // La plata de hoy tiene que durar hasta el día anterior al próximo ingreso.
+  const daysLeft = Math.max(1, inc ? diffDays(input.today, inc.date) : diffDays(input.today, input.untilDate) + 1);
+  let incomeBefore: IncomeBeforeResult | undefined;
+  if (inc) {
+    const coveredCents = covered.reduce((s, o) => s + o.amountCents, 0);
+    const leftCents = inc.amountCents - coveredCents + Math.min(0, remainingCents);
+    const incDays = Math.max(1, diffDays(inc.date, input.untilDate) + 1);
+    incomeBefore = { ...inc, covered, coveredCents, leftCents, perDayCents: leftCents > 0 ? Math.floor(leftCents / incDays) : 0, daysLeft: incDays };
+  }
   const perDayCents = remainingCents > 0 ? Math.floor(remainingCents / daysLeft) : 0;
   const perWeekCents = remainingCents > 0 ? Math.min(remainingCents, perDayCents * 7) : 0;
   return {
@@ -148,8 +176,8 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
     perDayCents,
     perWeekCents,
     expectedSpentByTodayCents: 0,
-    status: remainingCents < 0 ? "over" : remainingCents < (input.balanceCents + incomeBeforeCents) * 0.1 ? "tight" : "ok",
+    status: remainingCents < 0 ? "over" : remainingCents === 0 || remainingCents < input.balanceCents * 0.1 ? "tight" : "ok",
     upcoming,
-    incomeBeforeCents,
+    incomeBefore,
   };
 }

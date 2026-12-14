@@ -457,7 +457,7 @@ export function buildDashboard(ctx: FinanceContext) {
           goalContributionsCents: basis === "saldo" ? goalContributionsCents : 0,
           bufferCents: ctx.settings.bufferCents,
           // El aguinaldo que cae antes del sueldo también es plata para llegar al cobro.
-          incomeBeforeCents: basis === "saldo" && next?.sac && next.sac.date <= next.salary.date ? next.sac.amountCents : 0,
+          incomeBefore: basis === "saldo" && next?.sac && next.sac.date <= next.salary.date ? { label: "aguinaldo", date: next.sac.date, amountCents: next.sac.amountCents } : undefined,
         });
 
   return {

@@ -8,6 +8,7 @@ import { GoalEditor, NewGoalForm } from "@/components/forms/goals-manager";
 import { GoalContributions } from "@/components/forms/goal-contributions";
 import { dateLabel, monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
+import { PlannedSpend } from "@/components/forms/planned-spend";
 import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday } from "@/lib/dashboard";
 import { availableBalance, loadFinanceContext, type FinanceContext } from "@/lib/data/context";
 import { addMonths, formatARS, formatPct, formatUSD, planGoal, priceVsInflation, todayAR } from "@/lib/finance";
@@ -163,6 +164,9 @@ export default async function PlanificacionPage() {
             <CardDescription>Ingresos estimados, vencimientos, cuotas, alquiler ajustado y aportes a objetivos.</CardDescription>
           </div>
         </CardHeader>
+        <div className="mb-4">
+          <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={canSave} />
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>

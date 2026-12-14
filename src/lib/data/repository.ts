@@ -56,6 +56,8 @@ export interface AppSettings {
   dismissedAlerts: Record<string, ISODate>;
   /** No alquilás (por ahora): no se pide el contrato de alquiler. */
   noRent: boolean;
+  /** Cuánto pensás gastar por mes en el día a día (sin vencimientos fijos). null = proyectar con lo que venís gastando. */
+  plannedVariableCents: number | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moodleSnapshotAt: null,
   dismissedAlerts: {},
   noRent: false,
+  plannedVariableCents: null,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

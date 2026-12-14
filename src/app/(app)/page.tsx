@@ -23,7 +23,7 @@ import { MonthCalendar } from "@/components/dashboard/month-calendar";
 import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
-import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson } from "@/lib/dashboard";
+import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson, goalPerPayday } from "@/lib/dashboard";
 import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -241,6 +241,16 @@ export default async function DashboardPage() {
                     </span>
                   </div>
                   <Progress value={g.savedCents / g.targetCents} />
+                  {(() => {
+                    const pp = goalPerPayday(ctx, g);
+                    return pp ? (
+                      <p className={`mt-1.5 text-xs ${pp.tone === "bad" ? "text-bad" : pp.tone === "warn" ? "text-warn" : "text-ink-3"}`}>
+                        {pp.share >= 1
+                          ? `No llegás al ${dateLabel(g.targetDate!).slice(0, 5)} ni separando todo lo que cobrás`
+                          : `Separá el ${formatPct(pp.share, 0)} de cada cobro hasta el ${dateLabel(g.targetDate!).slice(0, 5)} · te quedan ${formatARS(pp.leftPerMonthCents)} por mes para vivir`}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               ))}
               {d.goals.length > 3 && (

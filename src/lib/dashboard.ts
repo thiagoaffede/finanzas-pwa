@@ -2,6 +2,7 @@ import type { ISODate, YearMonth } from "@/types/finance";
 import {
   addDays,
   addMonths,
+  diffDays,
   calculateSafeFromBalance,
   calculateSafeToSpend,
   budgetExpenses,
@@ -489,4 +490,44 @@ export function owedByPerson(rows: Pick<TxView, "id" | "date" | "description" | 
     p.items.push({ id: r.id, date: r.date, description: r.description, pendingCents: pending });
   }
   return [...by.values()].sort((a, b) => b.pendingCents - a.pendingCents);
+}
+
+/** Cobros que faltan (sueldos y aguinaldos estimados) desde hoy hasta una fecha, inclusive. */
+export function incomesUntil(ctx: FinanceContext, until: ISODate) {
+  const pay = payrollInput(ctx);
+  const out: { date: ISODate; label: string; amountCents: number }[] = [];
+  if (ctx.netIncomeCents <= 0) return out;
+  for (let m = ctx.month; `${m}-01` <= until; m = addMonths(m, 1)) {
+    const p = salaryPayment(m, pay);
+    if (p.amountCents > 0 && p.date >= ctx.today && p.date <= until && !salaryReceived(ctx, p.accrualMonth)) out.push({ date: p.date, label: "Sueldo", amountCents: p.amountCents });
+    const sac = sacPayment(m, pay);
+    if (sac && sac.amountCents > 0 && sac.date >= ctx.today && sac.date <= until && !sacReceived(ctx, sac.date)) out.push({ date: sac.date, label: "Aguinaldo", amountCents: sac.amountCents });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Para un objetivo con fecha: cuánto separar de cada cobro que falta hasta esa fecha, y qué parte de
+ * lo que vas a cobrar representa. Más del 70 % es muy difícil (queda poco para vivir).
+ */
+export function goalPerPayday(ctx: FinanceContext, goal: { targetCents: number; savedCents: number; targetDate: ISODate | null; currency?: string | null }) {
+  if (!goal.targetDate || (goal.currency ?? "ARS") !== "ARS") return null;
+  const remainingCents = Math.max(0, goal.targetCents - goal.savedCents);
+  if (remainingCents === 0) return null;
+  const incomes = incomesUntil(ctx, goal.targetDate);
+  if (!incomes.length) return null;
+  const totalIncomeCents = incomes.reduce((s, i) => s + i.amountCents, 0);
+  const share = remainingCents / totalIncomeCents;
+  return {
+    remainingCents,
+    incomes,
+    share,
+    /** Lo que habría que separar de cada cobro, en proporción a lo que cobrás. */
+    perIncome: incomes.map((i) => ({ ...i, saveCents: Math.ceil(i.amountCents * Math.min(1, share)) })),
+    /** Para vivir por mes con lo que queda, hasta la fecha. */
+    leftPerMonthCents: Math.round(((totalIncomeCents - remainingCents) / Math.max(1, diffDays(ctx.today, goal.targetDate))) * 30.4),
+    /** Lo que queda para vivir de esos cobros si separás todo lo del objetivo. */
+    leftCents: totalIncomeCents - remainingCents,
+    tone: share > 0.7 ? ("bad" as const) : share > 0.5 ? ("warn" as const) : ("good" as const),
+  };
 }

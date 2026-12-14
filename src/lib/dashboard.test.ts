@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadDemo, type FinanceContext } from "@/lib/data/context";
-import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson, fixedByCategory } from "./dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson, fixedByCategory, goalPerPayday } from "./dashboard";
 import { projectCashflow } from "@/lib/finance";
 
 /** Caso real: entró a trabajar el 18/11, cobra el 3.er día hábil. */
@@ -214,5 +214,24 @@ describe("gastos fijos por categoría", () => {
     expect(f.Servicios.cents).toBe(35_180_00 + 14_000_00 + 20_000_00);
     expect(f.Traslados).toBeUndefined();
     expect(f["Préstamos"]).toBeUndefined();
+  });
+});
+
+describe("objetivo con fecha: cuánto separar de cada cobro", () => {
+  it("reparte lo que falta en proporción a los cobros hasta la fecha (aguinaldo incluido)", () => {
+    const c = ctxFor("2026-12-14");
+    const ctx = { ...c, demo: false, movements: [] } as FinanceContext;
+    const pp = goalPerPayday(ctx, { targetCents: 2_000_000_00, savedCents: 0, targetDate: "2027-03-03", currency: "ARS" })!;
+    expect(pp.incomes.map((i) => `${i.date} ${i.label}`)).toEqual(["2026-12-18 Aguinaldo", "2027-01-06 Sueldo", "2027-02-03 Sueldo", "2027-03-03 Sueldo"]);
+    const total = pp.incomes.reduce((s, i) => s + i.amountCents, 0);
+    expect(pp.share).toBeCloseTo(2_000_000_00 / total);
+    expect(pp.leftCents).toBe(total - 2_000_000_00);
+    expect(pp.tone).toBe("warn"); // 65 % de lo que entra
+  });
+
+  it("sin fecha o ya cumplido no dice nada", () => {
+    const ctx = { ...ctxFor("2026-12-14"), movements: [] } as FinanceContext;
+    expect(goalPerPayday(ctx, { targetCents: 100, savedCents: 0, targetDate: null })).toBeNull();
+    expect(goalPerPayday(ctx, { targetCents: 100, savedCents: 100, targetDate: "2027-03-03" })).toBeNull();
   });
 });

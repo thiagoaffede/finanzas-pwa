@@ -253,10 +253,20 @@ describe("fechas a las que vas", () => {
     expect(onAgenda(list).map((e) => e.id)).toEqual(["ex-si", "ot-no", "tr", "en", "au"]);
   });
 
-  it("sin examen tildado, el ritmo pide que marques a cuál vas", () => {
-    const evs = onAgenda([event({ courseId: "c1", kind: "examen", date: "2026-12-17", attending: false })]);
-    const p = coursePace([block(1)], "2026-11-30", nextExam(evs, "c1", "2026-11-30"));
+  it("sin examen tildado, el examen pendiente del curso cuenta igual para el ritmo", () => {
+    const evs = onAgenda([
+      event({ id: "dic", courseId: "c1", kind: "examen", date: "2026-12-17", attending: false }),
+      event({ id: "feb", courseId: "c1", kind: "examen", date: "2027-02-19", attending: false }),
+      event({ id: "otro", courseId: "c2", kind: "examen", date: "2027-02-18", attending: true }),
+      event({ id: "otro-no", courseId: "c2", kind: "examen", date: "2027-03-01", attending: false }),
+    ]);
+    expect(evs.map((e) => e.id)).toEqual(["feb", "otro"]);
+    const p = coursePace([block(1)], "2026-12-14", nextExam(evs, "c1", "2026-12-14"));
+    expect(p.examDate).toBe("2027-02-19");
+  });
+
+  it("sin ningún examen cargado, el ritmo pide la fecha", () => {
+    const p = coursePace([block(1)], "2026-11-30", nextExam(onAgenda([]), "c1", "2026-11-30"));
     expect(p.state).toBe("sin_fecha");
-    expect(p.message).toContain("Tildá a qué examen vas");
   });
 });

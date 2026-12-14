@@ -8,7 +8,7 @@ import { RecurringList, ReminderSettings, type RecurringItem } from "@/component
 import { CardInstallments } from "@/components/forms/card-installments";
 import { PushToggle } from "@/components/forms/push-toggle";
 import { loadFinanceContext, type FinanceContext } from "@/lib/data/context";
-import { budgetSummary, currentRent, incomeBudget } from "@/lib/dashboard";
+import { budgetSummary, currentRent, fixedByCategory, incomeBudget } from "@/lib/dashboard";
 import { addDays, addMonths, classifyDue, DUE_BUCKET_LABEL, daysInMonth, diffDays, formatARS, todayAR, toISODate } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
 
@@ -88,7 +88,7 @@ export default async function PresupuestoPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <BudgetManager rows={budget.rows} unbudgeted={budget.unbudgeted} limits={ctx.settings.budgets} canSave={canSave} daysLeft={daysLeft} income={income} />
+          <BudgetManager fixed={fixedByCategory(ctx)} rows={budget.rows} unbudgeted={budget.unbudgeted} limits={ctx.settings.budgets} canSave={canSave} daysLeft={daysLeft} income={income} />
           <Card>
             <CardHeader>
               <div>

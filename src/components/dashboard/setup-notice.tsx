@@ -6,7 +6,7 @@ import type { FinanceContext } from "@/lib/data/context";
 export function SetupNotice({ ctx }: { ctx: FinanceContext }) {
   const missing: { label: string; href: string }[] = [];
   if (ctx.netIncomeSource === "sin datos") missing.push({ label: "tu sueldo (recibo, escala o monto a mano)", href: "/configuracion" });
-  if (!ctx.rent) missing.push({ label: "el contrato de alquiler", href: "/sueldo-alquiler" });
+  if (!ctx.rent && !ctx.settings.noRent) missing.push({ label: "el contrato de alquiler", href: "/sueldo-alquiler" });
   if (ctx.rent && ctx.rent.indexType !== "FIXED" && !(ctx.rent.indexType === "ICL" ? ctx.indices.icl?.length : ctx.indices.ipc?.length))
     missing.push({ label: `los valores del ${ctx.rent.indexType}`, href: "/configuracion#indices" });
   if (missing.length === 0) return null;

@@ -1,7 +1,7 @@
 import type { BillProvider, ISODate, PaymentMethod, YearMonth } from "@/types/finance";
 import type { PayslipTotals, ScaleEntry } from "@/lib/finance/commerce-union";
 import type { IndexData, RentContract } from "@/lib/finance/rent-adjustment";
-import { addMonths, lastDayOfMonth, monthOf, monthRange } from "@/lib/finance/dates";
+import { addMonths, lastDayOfMonth, monthOf } from "@/lib/finance/dates";
 import { estimateCommerceSalary, findScale } from "@/lib/finance/commerce-union";
 import { installmentPlan } from "@/lib/finance/cashflow";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -9,7 +9,8 @@ import type { Db } from "./db-type";
 import * as repo from "./repository";
 import { isSpendableAccount } from "./account-kinds";
 import * as demo from "@/lib/demo-data";
-import { PROVIDER_NAME } from "@/lib/labels";
+import { PROVIDER_NAME, isLoan } from "@/lib/labels";
+import { projectedVariableSpend } from "@/lib/finance/variable-spend";
 
 export { isSpendableAccount };
 
@@ -75,6 +76,8 @@ export interface TxView {
   accountId?: string | null;
   /** Pago de una boleta (no es gasto variable). */
   billId?: string | null;
+  /** Mes en que vencía la boleta que paga (si es pago de una boleta). */
+  billDueMonth?: string | null;
   salaryPeriod?: string | null;
   /** Foto o PDF del ticket. */
   documentId?: string | null;
@@ -170,6 +173,8 @@ export interface FinanceContext {
   transactions: TxView[];
   /** Todos los movimientos del mes, ingresos incluidos (para la lista editable). */
   movements: TxView[];
+  /** Gastos que te deben y no te devolvieron todavía, de cualquier mes. */
+  pendingOwed: TxView[];
   /** Sueldos cobrados y registrados. */
   salaryHistory: SalaryRecord[];
   /** Transferencias entre cuentas del mes. */
@@ -188,8 +193,8 @@ export interface FinanceContext {
 }
 
 /** Gastos que no son "variables del día a día": se pagan como cuota o resumen. */
-export function isVariableSpend(t: { paymentMethod: PaymentMethod; billId?: string | null; isIncome?: boolean }) {
-  return !t.isIncome && !t.billId && t.paymentMethod !== "cuotas" && t.paymentMethod !== "tarjeta";
+export function isVariableSpend(t: { paymentMethod: PaymentMethod; billId?: string | null; isIncome?: boolean; category?: string | null }) {
+  return !t.isIncome && !t.billId && t.paymentMethod !== "cuotas" && t.paymentMethod !== "tarjeta" && !isLoan(t.category);
 }
 
 
@@ -251,11 +256,12 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
     repo.listTransactions(db, { from: `${addMonths(month, -3)}-01`, to: lastDayOfMonth(addMonths(month, -1)) }),
     repo.listAccounts(db),
   ]);
-  const [salaryRows, transferRows, cardRows, monthCuotas] = await Promise.all([
+  const [salaryRows, transferRows, cardRows, monthCuotas, owedRows] = await Promise.all([
     repo.listSalaryHistory(db),
     repo.listTransfers(db, month),
     repo.listCardPurchases(db, `${month}-01`),
     repo.listMonthCuotas(db, month),
+    repo.listPendingOwed(db),
   ]);
   const byTx = new Map<string, CardPurchase>();
   for (const r of cardRows) {
@@ -311,15 +317,15 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
   // En pantalla: lo impago y lo que vence este mes.
   const bills = allBills.filter((b) => !b.paid || monthOf(b.dueDate) === month);
 
-  const prevMonths = new Set(monthRange(addMonths(month, -3), 3));
-  const prevVariable = prevTx.filter((t) => !t.isIncome && isVariableSpend(t) && prevMonths.has(monthOf(t.date)));
-  const monthsWithData = new Set(prevVariable.map((t) => monthOf(t.date))).size;
-  const avgVariableSpendCents = monthsWithData
-    ? Math.round(prevVariable.reduce((s, t) => s + t.amountCents - t.owedCents, 0) / monthsWithData)
-    : 0;
+  // Ritmo de gasto variable desde que hay datos (los 3 meses anteriores y lo que va de este).
+  const avgVariableSpendCents = projectedVariableSpend(
+    [...prevTx, ...txRows].filter((t) => isVariableSpend(t)).map((t) => ({ date: t.date, cents: t.amountCents - t.owedCents })),
+    today,
+  );
 
   const income = resolveNetIncome(settings, payslips, profile, scales, today);
-  const movements: TxView[] = txRows.map(toTxView);
+  const dueMonthOfBill = new Map(allBills.map((b) => [b.id, monthOf(b.dueDate)]));
+  const movements: TxView[] = txRows.map((t) => ({ ...toTxView(t), billDueMonth: t.billId ? (dueMonthOfBill.get(t.billId) ?? null) : null }));
 
   return {
     demo: false,
@@ -335,6 +341,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
     billHistory,
     transactions: movements.filter((t) => !t.isIncome),
     movements,
+    pendingOwed: owedRows.map(toTxView),
     cardPurchases: [...byTx.values()].filter((p) => p.pending.length > 0),
     monthCuotas,
     transfers: transferRows.map((t) => ({ id: t.id, date: t.date, fromAccountId: t.fromAccountId, toAccountId: t.toAccountId, amountCents: t.amountCents, toAmountCents: t.toAmountCents, note: t.note })),
@@ -402,6 +409,7 @@ export function loadDemo(today: ISODate): FinanceContext {
     },
     transactions: demoTx,
     movements: demoTx,
+    pendingOwed: demoTx.filter((t) => !t.isIncome && t.owedCents > t.reimbursedCents),
     salaryHistory: [],
     transfers: [],
     cardPurchases: [],

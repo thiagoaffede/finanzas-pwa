@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/data/db-type";
-import { getSettings, listMonthCuotas, listTransactions, saveSettings } from "@/lib/data/repository";
+import { billDueMonths, getSettings, listMonthCuotas, listTransactions, saveSettings } from "@/lib/data/repository";
 import { budgetExpenses, computeBudgets, monthOf, pendingBudgetAlerts } from "@/lib/finance";
 import { buildBudgetAlert } from "@/lib/alerts";
 import { pushConfigured, sendToAll } from "@/lib/push";
@@ -13,8 +13,9 @@ export async function checkBudgetAlerts(db: Db, today: string) {
   if (!Object.values(settings.budgets).some((v) => v > 0)) return { sent: 0 };
   const month = monthOf(today);
   const [txs, cuotas] = await Promise.all([listTransactions(db, { month }), listMonthCuotas(db, month)]);
-  const expenses = txs.map((t) => ({ category: t.category ?? "Otros", amountCents: t.amountCents, owedCents: t.owedCents, paymentMethod: t.paymentMethod, installments: t.installmentsCount, isIncome: t.isIncome }));
-  const { rows } = computeBudgets(settings.budgets, budgetExpenses(expenses, cuotas), today);
+  const dueMonths = await billDueMonths(db, txs.map((t) => t.billId).filter((id): id is string => Boolean(id)));
+  const expenses = txs.map((t) => ({ category: t.category ?? "Otros", amountCents: t.amountCents, owedCents: t.owedCents, paymentMethod: t.paymentMethod, installments: t.installmentsCount, isIncome: t.isIncome, billDueMonth: t.billId ? dueMonths.get(t.billId) : null }));
+  const { rows } = computeBudgets(settings.budgets, budgetExpenses(expenses, cuotas, month), today);
   const pending = pendingBudgetAlerts(rows, month, settings.budgetAlerts);
   if (pending.length === 0) return { sent: 0 };
   // Guarda primero (solo los avisos de este mes) para no repetir aunque falle el envío.

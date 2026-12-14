@@ -6,6 +6,13 @@ export const PROVIDER_NAME: Record<string, string> = {
   OTRO: "Otro",
 };
 
+/**
+ * Categoría para préstamos: lo que te prestan y lo que devolvés. Mueve plata en tus cuentas,
+ * pero no es ingreso ni gasto, así que no cuenta en el presupuesto, el reporte ni las proyecciones.
+ */
+export const LOAN_CATEGORY = "Préstamos";
+export const isLoan = (category?: string | null) => category === LOAN_CATEGORY;
+
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 /** "2026-11" → "nov 2026" */

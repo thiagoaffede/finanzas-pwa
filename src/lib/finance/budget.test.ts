@@ -79,3 +79,31 @@ describe("ajustar topes al ingreso", () => {
     expect(scaleBudgets({ Comida: 100_000_00 }, 0)).toEqual({ Comida: 100_000_00 });
   });
 });
+
+describe("presupuesto: préstamos", () => {
+  it("devolver un préstamo no cuenta como gasto del presupuesto", () => {
+    const e = budgetExpenses(
+      [
+        { category: "Préstamos", amountCents: 36_000_00 },
+        { category: "Otros", amountCents: 2_000_00 },
+      ],
+      [],
+    );
+    expect(e.map((x) => x.category)).toEqual(["Otros"]);
+  });
+});
+
+describe("presupuesto: boletas pagadas tarde", () => {
+  it("una boleta que vencía el mes pasado no suma a este mes", () => {
+    const e = budgetExpenses(
+      [
+        { category: "Servicios", amountCents: 35_000_00, billDueMonth: "2026-11" },
+        { category: "Servicios", amountCents: 35_180_00, billDueMonth: "2026-12" },
+        { category: "Servicios", amountCents: 14_000_00 },
+      ],
+      [],
+      "2026-12",
+    );
+    expect(e.reduce((s, x) => s + x.amountCents, 0)).toBe(49_180_00);
+  });
+});

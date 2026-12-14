@@ -1,0 +1,1 @@
+ALTER TABLE "home_products" ADD COLUMN "image_url" text;

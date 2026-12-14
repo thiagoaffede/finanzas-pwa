@@ -63,6 +63,19 @@ describe("hogar (PGlite)", () => {
     expect((await home.searchStoreCatalog(db, "carrefour", "7793704000928")).length).toBe(1);
   });
 
+  it("la lista prearmada no repite lo que ya está y guarda la foto del producto", async () => {
+    const list = await home.getMonthList(db, "2027-03");
+    const before = list.items.length;
+    expect(await home.addPresetItems(db, list.id, [{ name: "Detergente", qty: 1 }, { name: "detergente ", qty: 2 }, { name: "Shampoo", qty: 1 }])).toBe(2);
+    expect(await home.addPresetItems(db, list.id, [{ name: "Shampoo", qty: 1 }])).toBe(0);
+    const after = await home.getMonthList(db, "2027-03");
+    expect(after.items).toHaveLength(before + 2);
+    expect(after.items.find((i) => i.name === "Detergente")?.productId).toBeNull();
+    const p = await home.createProduct(db, { name: "Detergente Magistral", imageUrl: "https://x.vtexassets.com/a.jpg" });
+    expect((await home.listProducts(db)).find((x) => x.id === p.id)?.imageUrl).toBe("https://x.vtexassets.com/a.jpg");
+    await home.deleteProduct(db, p.id);
+  });
+
   it("cerrar compra crea un movimiento con el total y marca lo comprado", async () => {
     const list = await home.getMonthList(db, "2027-01");
     const r = await home.checkout(db, list.id, { itemIds: list.items.map((i) => i.id), totalCents: 12_000_00, accountId, date: "2027-01-06", store: "Vital" });

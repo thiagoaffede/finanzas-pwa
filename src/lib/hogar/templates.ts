@@ -18,3 +18,56 @@ export const OWNED_TEMPLATE: { name: string; room: Room }[] = [
   { name: "Cafetera", room: "cocina" },
   { name: "Ropa", room: "dormitorio" },
 ];
+
+/**
+ * Lista prearmada: lo básico de un mes para alguien que vive solo (y come al mediodía en el trabajo).
+ * Son nombres genéricos: cada renglón se vincula después al producto que elijas, con sus precios.
+ */
+export interface PresetItem {
+  name: string;
+  qty: number;
+  area: "alimentos" | "bebidas" | "limpieza" | "higiene";
+}
+
+export const BASICS_SOLO: PresetItem[] = [
+  { name: "Yerba 1 kg", qty: 1, area: "alimentos" },
+  { name: "Café", qty: 1, area: "alimentos" },
+  { name: "Azúcar 1 kg", qty: 1, area: "alimentos" },
+  { name: "Leche 1 L", qty: 4, area: "alimentos" },
+  { name: "Pan lactal", qty: 2, area: "alimentos" },
+  { name: "Galletitas", qty: 3, area: "alimentos" },
+  { name: "Manteca", qty: 1, area: "alimentos" },
+  { name: "Mermelada", qty: 1, area: "alimentos" },
+  { name: "Huevos x12", qty: 1, area: "alimentos" },
+  { name: "Queso cremoso", qty: 1, area: "alimentos" },
+  { name: "Fideos 500 g", qty: 4, area: "alimentos" },
+  { name: "Arroz 1 kg", qty: 1, area: "alimentos" },
+  { name: "Puré de tomate", qty: 3, area: "alimentos" },
+  { name: "Aceite de girasol 1,5 L", qty: 1, area: "alimentos" },
+  { name: "Atún en lata", qty: 3, area: "alimentos" },
+  { name: "Lentejas en lata", qty: 2, area: "alimentos" },
+  { name: "Sal fina", qty: 1, area: "alimentos" },
+  { name: "Caldo en cubos", qty: 1, area: "alimentos" },
+  { name: "Mayonesa", qty: 1, area: "alimentos" },
+  { name: "Agua mineral 2 L", qty: 6, area: "bebidas" },
+  { name: "Detergente", qty: 1, area: "limpieza" },
+  { name: "Lavandina", qty: 1, area: "limpieza" },
+  { name: "Limpiador de pisos", qty: 1, area: "limpieza" },
+  { name: "Jabón para la ropa", qty: 1, area: "limpieza" },
+  { name: "Suavizante", qty: 1, area: "limpieza" },
+  { name: "Esponja", qty: 2, area: "limpieza" },
+  { name: "Bolsas de residuos", qty: 1, area: "limpieza" },
+  { name: "Rollo de cocina", qty: 1, area: "limpieza" },
+  { name: "Papel higiénico x4", qty: 2, area: "higiene" },
+  { name: "Shampoo", qty: 1, area: "higiene" },
+  { name: "Acondicionador", qty: 1, area: "higiene" },
+  { name: "Jabón de tocador", qty: 3, area: "higiene" },
+  { name: "Desodorante", qty: 1, area: "higiene" },
+  { name: "Pasta dental", qty: 1, area: "higiene" },
+];
+
+export const PRESETS = [
+  { id: "todo", label: "Todo lo básico", hint: "Almacén, limpieza e higiene para un mes.", areas: ["alimentos", "bebidas", "limpieza", "higiene"] },
+  { id: "almacen", label: "Almacén", hint: "Desayuno, cena y algo de heladera.", areas: ["alimentos", "bebidas"] },
+  { id: "limpieza", label: "Limpieza e higiene", hint: "Casa, ropa y baño.", areas: ["limpieza", "higiene"] },
+] as const;

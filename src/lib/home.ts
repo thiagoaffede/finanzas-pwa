@@ -274,6 +274,28 @@ export interface HomeAlert {
   title: string;
   text: string;
   href?: string;
+  /**
+   * Con qué clave se recuerda que lo descartaste. Si no se da, es el id más el título:
+   * así, si el aviso cambia de verdad (otro monto, otra fecha), vuelve a aparecer.
+   */
+  dismissKey?: string;
+}
+
+/** La clave con la que se guarda un aviso descartado. */
+export function alertKey(a: HomeAlert): string {
+  return (a.dismissKey ?? `${a.id}|${a.title}`).slice(0, 200);
+}
+
+/** Saca los avisos descartados y cuenta cuántos quedaron ocultos. */
+export function visibleAlerts(list: HomeAlert[], dismissed: Record<string, string>): { alerts: HomeAlert[]; hidden: number } {
+  const alerts = list.filter((a) => !(alertKey(a) in dismissed));
+  return { alerts, hidden: list.length - alerts.length };
+}
+
+/** Olvida los descartes viejos (más de `days` días) para que la lista no crezca para siempre. */
+export function pruneDismissed(dismissed: Record<string, ISODate>, today: ISODate, days = 90): Record<string, ISODate> {
+  const from = addDays(today, -days);
+  return Object.fromEntries(Object.entries(dismissed).filter(([, d]) => d >= from));
 }
 
 /** Lo de estudio que merece estar en "Para revisar", lo urgente primero. */

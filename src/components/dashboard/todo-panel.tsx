@@ -5,30 +5,15 @@ import { Badge } from "@/components/ui/badge";
 import { formatARS } from "@/lib/finance";
 import { agendaDayLabel, type AgendaDay, type AgendaItem, type AgendaSide, type HomeAlert } from "@/lib/home";
 import { cn } from "@/lib/utils";
+import { TodoRow } from "@/components/dashboard/todo-row";
+import { AlertRow, RestoreAlerts } from "@/components/dashboard/alert-row";
 import type { ISODate } from "@/types/finance";
 
 const DOT: Record<AgendaSide, string> = { plata: "bg-accent", cobro: "bg-good", estudio: "bg-series-5" };
-const ALERT_DOT = { bad: "bg-bad", warn: "bg-warn", accent: "bg-accent", good: "bg-good", neutral: "bg-ink-3" } as const;
-
-/** Fila tipo "todo": pastilla de vidrio con el punto de color, el texto y el monto. */
-function Row({ href, children, highlight }: { href?: string; children: React.ReactNode; highlight?: boolean }) {
-  const cls = cn(
-    "flex min-h-12 items-center gap-3 rounded-2xl border border-glass/80 bg-glass/55 px-3.5 py-2.5 text-sm shadow-[0_1px_2px_rgba(30,52,84,0.05)] transition-colors",
-    href && "hover:bg-glass/85 active:bg-glass",
-    highlight && "stripes",
-  );
-  return href ? (
-    <Link href={href} className={cls}>
-      {children}
-    </Link>
-  ) : (
-    <div className={cls}>{children}</div>
-  );
-}
 
 function AgendaRow({ i }: { i: AgendaItem }) {
   return (
-    <Row href={i.href} highlight={i.badge?.tone === "bad"}>
+    <TodoRow href={i.href} highlight={i.badge?.tone === "bad"}>
       <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[i.side])} />
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className={cn("min-w-0 truncate", i.side === "cobro" && "font-medium")}>{i.label}</span>
@@ -37,19 +22,7 @@ function AgendaRow({ i }: { i: AgendaItem }) {
       <span className={cn("num shrink-0 text-ink-2", i.side === "cobro" && "text-good", i.amountCents === undefined && "text-xs text-ink-3")}>
         {i.amountCents !== undefined ? `${i.side === "cobro" ? "+ " : ""}${formatARS(i.amountCents)}` : i.right}
       </span>
-    </Row>
-  );
-}
-
-function AlertRow({ a }: { a: HomeAlert }) {
-  return (
-    <Row href={a.href} highlight={a.tone === "bad"}>
-      <span className={cn("mt-0.5 h-2.5 w-2.5 shrink-0 self-start rounded-full", ALERT_DOT[a.tone])} />
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">{a.title}</span>
-        <span className="block text-xs text-ink-3">{a.text}</span>
-      </span>
-    </Row>
+    </TodoRow>
   );
 }
 
@@ -60,12 +33,18 @@ function AlertRow({ a }: { a: HomeAlert }) {
 export function TodoPanel({
   days,
   alerts,
+  hiddenAlerts = 0,
+  canDismiss = false,
   today,
   laterCount,
   laterCents,
 }: {
   days: AgendaDay[];
   alerts: HomeAlert[];
+  /** Cuántos avisos descartaste (no se muestran). */
+  hiddenAlerts?: number;
+  /** Si se pueden descartar (no en la demo ni sin base). */
+  canDismiss?: boolean;
   today: ISODate;
   laterCount: number;
   laterCents: number;
@@ -87,7 +66,7 @@ export function TodoPanel({
 
       <Section title="Para revisar" count={urgent.length} open={urgent.length > 0}>
         {urgent.map((a) => (
-          <AlertRow key={a.id} a={a} />
+          <AlertRow key={a.id} a={a} canDismiss={canDismiss} />
         ))}
         {urgent.length === 0 && <p className="px-1 text-sm text-ink-3">Nada urgente.</p>}
       </Section>
@@ -111,16 +90,19 @@ export function TodoPanel({
       {rest.length > 0 && (
         <Section title="Para tener en cuenta" count={rest.length}>
           {rest.map((a) => (
-            <AlertRow key={a.id} a={a} />
+            <AlertRow key={a.id} a={a} canDismiss={canDismiss} />
           ))}
         </Section>
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-ink/[0.06] px-1 pt-3 text-xs text-ink-3">
         <span>{laterCount > 0 ? `Después, este mes: ${laterCount} ${laterCount === 1 ? "vencimiento" : "vencimientos"} por ${formatARS(laterCents)}` : "Nada más por pagar este mes."}</span>
-        <Link href="/movimientos" className="inline-flex items-center gap-1 text-accent hover:underline">
-          Ver todos <ArrowRight className="h-3 w-3" />
-        </Link>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {hiddenAlerts > 0 && <RestoreAlerts count={hiddenAlerts} />}
+          <Link href="/movimientos" className="inline-flex items-center gap-1 text-accent hover:underline">
+            Ver todos <ArrowRight className="h-3 w-3" />
+          </Link>
+        </span>
       </div>
     </section>
   );

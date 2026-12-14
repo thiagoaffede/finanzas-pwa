@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadDemo, type FinanceContext } from "@/lib/data/context";
-import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome } from "./dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson } from "./dashboard";
 import { projectCashflow } from "@/lib/finance";
 
 /** Caso real: entró a trabajar el 18/11, cobra el 3.er día hábil. */
@@ -178,5 +178,18 @@ describe("aguinaldo antes del sueldo", () => {
     expect(nextIncome(ctx).sac).toBeNull();
     expect(buildDashboard(ctx).safe.incomeBeforeCents).toBe(0);
     expect(projectCashflow(buildCashflowInput(ctx)).months[0].incomeCents).toBe(0);
+  });
+});
+
+describe("te deben", () => {
+  it("agrupa por persona lo que falta devolver, de cualquier mes", () => {
+    const r = owedByPerson([
+      { id: "1", date: "2026-12-04", description: "Comida Maluco", owedByName: "Valentino", owedCents: 49_200_00, reimbursedCents: 0 },
+      { id: "2", date: "2026-12-11", description: "Desfile comida", owedByName: "Agus", owedCents: 11_000_00, reimbursedCents: 11_000_00 },
+      { id: "3", date: "2026-11-20", description: "Pizza", owedByName: "valentino ", owedCents: 5_000_00, reimbursedCents: 1_000_00 },
+    ]);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ name: "Valentino", pendingCents: 53_200_00 });
+    expect(r[0].items.map((i) => i.id)).toEqual(["1", "3"]);
   });
 });

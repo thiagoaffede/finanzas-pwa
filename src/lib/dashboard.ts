@@ -25,7 +25,7 @@ import {
   type CashflowInput,
   type DueItem,
 } from "@/lib/finance";
-import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext } from "@/lib/data/context";
+import { availableBalance, isSpendableAccount, isVariableSpend, type FinanceContext, type TxView } from "@/lib/data/context";
 import { isLoan, monthLabel } from "@/lib/labels";
 
 /** Arma los números del tablero a partir del contexto (base real o datos de ejemplo). */
@@ -451,4 +451,19 @@ export function buildDashboard(ctx: FinanceContext) {
     budget: budgetSummary(ctx),
     goalContributedCents,
   };
+}
+
+/** Lo que te deben, agrupado por persona (lo más grande primero). */
+export function owedByPerson(rows: Pick<TxView, "id" | "date" | "description" | "owedByName" | "owedCents" | "reimbursedCents">[]) {
+  const by = new Map<string, { name: string; pendingCents: number; items: { id: string; date: string; description: string; pendingCents: number }[] }>();
+  for (const r of rows) {
+    const pending = r.owedCents - r.reimbursedCents;
+    if (pending <= 0) continue;
+    const name = r.owedByName?.trim() || "Alguien";
+    const key = name.toLowerCase();
+    const p = by.get(key) ?? by.set(key, { name, pendingCents: 0, items: [] }).get(key)!;
+    p.pendingCents += pending;
+    p.items.push({ id: r.id, date: r.date, description: r.description, pendingCents: pending });
+  }
+  return [...by.values()].sort((a, b) => b.pendingCents - a.pendingCents);
 }

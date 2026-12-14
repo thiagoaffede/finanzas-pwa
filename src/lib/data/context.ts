@@ -171,6 +171,8 @@ export interface FinanceContext {
   transactions: TxView[];
   /** Todos los movimientos del mes, ingresos incluidos (para la lista editable). */
   movements: TxView[];
+  /** Gastos que te deben y no te devolvieron todavía, de cualquier mes. */
+  pendingOwed: TxView[];
   /** Sueldos cobrados y registrados. */
   salaryHistory: SalaryRecord[];
   /** Transferencias entre cuentas del mes. */
@@ -252,11 +254,12 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
     repo.listTransactions(db, { from: `${addMonths(month, -3)}-01`, to: lastDayOfMonth(addMonths(month, -1)) }),
     repo.listAccounts(db),
   ]);
-  const [salaryRows, transferRows, cardRows, monthCuotas] = await Promise.all([
+  const [salaryRows, transferRows, cardRows, monthCuotas, owedRows] = await Promise.all([
     repo.listSalaryHistory(db),
     repo.listTransfers(db, month),
     repo.listCardPurchases(db, `${month}-01`),
     repo.listMonthCuotas(db, month),
+    repo.listPendingOwed(db),
   ]);
   const byTx = new Map<string, CardPurchase>();
   for (const r of cardRows) {
@@ -335,6 +338,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
     billHistory,
     transactions: movements.filter((t) => !t.isIncome),
     movements,
+    pendingOwed: owedRows.map(toTxView),
     cardPurchases: [...byTx.values()].filter((p) => p.pending.length > 0),
     monthCuotas,
     transfers: transferRows.map((t) => ({ id: t.id, date: t.date, fromAccountId: t.fromAccountId, toAccountId: t.toAccountId, amountCents: t.amountCents, toAmountCents: t.toAmountCents, note: t.note })),
@@ -402,6 +406,7 @@ export function loadDemo(today: ISODate): FinanceContext {
     },
     transactions: demoTx,
     movements: demoTx,
+    pendingOwed: demoTx.filter((t) => !t.isIncome && t.owedCents > t.reimbursedCents),
     salaryHistory: [],
     transfers: [],
     cardPurchases: [],

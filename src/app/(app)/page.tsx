@@ -15,6 +15,8 @@ import { RollingNumber } from "@/components/ui/rolling-number";
 import { LargeTitle } from "@/components/ui/page-header";
 import { AppBadge } from "@/components/layout/app-badge";
 import { dueBadgeCount } from "@/lib/alerts";
+import { homeAlerts } from "@/lib/hogar/alerts";
+import { loadHomeAlertsData } from "@/lib/data/home";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { PlannedSpend } from "@/components/forms/planned-spend";
@@ -75,6 +77,17 @@ async function loadStudySlice(today: ISODate, demo: boolean): Promise<StudySlice
   }
 }
 
+/** Hogar: la lista del súper de este mes, para avisar si se pasa del presupuesto o hay promos. */
+async function loadHomeSlice(month: string, demo: boolean) {
+  if (demo) return { list: null, products: [] };
+  try {
+    return await loadHomeAlertsData(getDb(), month);
+  } catch (e) {
+    console.error("[tablero] no se pudo leer Hogar", e);
+    return { list: null, products: [] };
+  }
+}
+
 export default async function DashboardPage() {
   const today = todayAR();
   const ctx = await loadFinanceContext(today);
@@ -127,8 +140,10 @@ export default async function DashboardPage() {
   const laterCents = laterDue.reduce((a, i) => a + i.amountCents, 0);
 
   // Para revisar: plata y estudio en una sola lista, lo urgente primero.
+  const hogar = await loadHomeSlice(ctx.month, ctx.demo);
   const alerts: HomeAlert[] = [
     ...studyAlerts(overview, study.events, study.tasks, ctx.today),
+    ...homeAlerts(hogar.list, hogar.products),
     ...d.anomalies.map((a) => ({ id: `anom-${a.label}`, dismissKey: `anom-${a.label}-${ctx.month}`, tone: "warn" as const, title: `${a.label} viene alta`, text: a.reason })),
     ...d.budget.rows
       .filter((r) => r.status !== "ok")

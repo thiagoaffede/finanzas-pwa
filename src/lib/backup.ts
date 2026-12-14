@@ -36,6 +36,11 @@ export const BACKUP_TABLES = {
   studyMistakes: s.studyMistakes,
   studyNotes: s.studyNotes,
   studyTasks: s.studyTasks,
+  homeProducts: s.homeProducts,
+  homePrices: s.homePrices,
+  homeLists: s.homeLists,
+  homeListItems: s.homeListItems,
+  homeOwned: s.homeOwned,
 } as const satisfies Record<string, PgTable>;
 
 export type BackupTable = keyof typeof BACKUP_TABLES;

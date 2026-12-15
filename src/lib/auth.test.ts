@@ -27,6 +27,7 @@ describe("auth", () => {
 
   it("rutas públicas", () => {
     expect(isPublicPath("/login")).toBe(true);
+    expect(isPublicPath("/privacidad")).toBe(true);
     expect(isPublicPath("/api/auth/login")).toBe(true);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/api/transactions")).toBe(false);

@@ -21,7 +21,7 @@ type Option = { kind: "mine"; product: HomeProduct } | { kind: "store"; opt: Sea
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Crea el producto elegido del súper, ya vinculado (código de barras, códigos de cada súper y foto). */
-async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; monthly?: boolean; usualQty?: number }) {
+async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; monthly?: boolean; usualQty?: number; wanted?: string }) {
   return send<{ id: string; name: string }>("/api/home/products", "POST", {
     name: opt.name,
     area: guessArea(opt.name),
@@ -33,6 +33,7 @@ async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; mont
     vitalSku: opt.hits.vital?.code ?? null,
     vitalPackUnits: opt.hits.vital?.packUnits ?? null,
     imageUrl: opt.imageUrl,
+    wanted: o.wanted ?? null,
     addToMonth: o.addToMonth,
   });
 }
@@ -274,7 +275,7 @@ export function LinkItemDialog({ item, products, onClose }: { item: HomeListItem
       name = o.product.name;
     } else {
       // Lo básico se compra todos los meses: queda marcado así, con la cantidad del renglón.
-      const r = await createFromStore(o.opt, { addToMonth: false, monthly, usualQty: item.qty });
+      const r = await createFromStore(o.opt, { addToMonth: false, monthly, usualQty: item.qty, wanted: item.name });
       if (!r.ok) {
         setBusy(false);
         toast(r.error, "bad");

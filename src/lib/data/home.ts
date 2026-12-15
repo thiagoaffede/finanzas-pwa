@@ -34,6 +34,7 @@ const toProduct = (p: ProductRow, prices: Partial<Record<Store, StorePrice>> = {
   imageUrl: p.imageUrl,
   lastPaidCents: p.lastPaidCents,
   notes: p.notes,
+  wanted: p.wanted,
   prices,
 });
 
@@ -94,6 +95,7 @@ export interface ProductInput {
   vitalByPack?: boolean;
   imageUrl?: string | null;
   notes?: string | null;
+  wanted?: string | null;
 }
 
 const productValues = (p: Partial<ProductInput>) => {
@@ -109,6 +111,7 @@ const productValues = (p: Partial<ProductInput>) => {
   if (p.vitalByPack !== undefined) out.vitalByPack = p.vitalByPack;
   if (p.imageUrl !== undefined) out.imageUrl = p.imageUrl || null;
   if (p.notes !== undefined) out.notes = p.notes || null;
+  if (p.wanted !== undefined) out.wanted = p.wanted || null;
   return out;
 };
 
@@ -181,7 +184,7 @@ export async function linkedProducts(db: Db) {
 // ─── Listas ─────────────────────────────────────────────────────────────────
 async function listWithItems(db: Db, list: typeof s.homeLists.$inferSelect): Promise<HomeList> {
   const items = await db.select().from(s.homeListItems).where(eq(s.homeListItems.listId, list.id)).orderBy(asc(s.homeListItems.position), asc(s.homeListItems.createdAt));
-  return { id: list.id, kind: list.kind as HomeList["kind"], month: list.month, name: list.name, budgetCents: list.budgetCents, goalId: list.goalId, items: items.map(toItem) };
+  return { id: list.id, kind: list.kind as HomeList["kind"], month: list.month, name: list.name, budgetCents: list.budgetCents, goalId: list.goalId, shopPlan: list.shopPlan ?? null, items: items.map(toItem) };
 }
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -198,7 +201,7 @@ export async function getMonthList(db: Db, month: string): Promise<HomeList> {
   const name = `Súper de ${MONTHS[Number(month.slice(5, 7)) - 1]}`;
   const [created] = await db
     .insert(s.homeLists)
-    .values({ kind: "mes", month, name, budgetCents: prev?.budgetCents ?? null })
+    .values({ kind: "mes", month, name, budgetCents: prev?.budgetCents ?? null, shopPlan: prev?.shopPlan ?? null })
     .onConflictDoNothing()
     .returning();
   if (!created) {
@@ -219,7 +222,7 @@ export async function getMovingList(db: Db): Promise<HomeList> {
   return listWithItems(db, created);
 }
 
-export async function updateList(db: Db, id: string, patch: { budgetCents?: number | null; goalId?: string | null; name?: string }) {
+export async function updateList(db: Db, id: string, patch: { budgetCents?: number | null; goalId?: string | null; name?: string; shopPlan?: unknown }) {
   const [row] = await db.update(s.homeLists).set({ ...patch, updatedAt: new Date() }).where(eq(s.homeLists.id, id)).returning();
   return row ?? null;
 }

@@ -195,7 +195,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
   // Mes en curso: solo lo pendiente.
   const thisMonth = [
     ...(unpaidBills ? [out("bill", "Boletas impagas", unpaidBills)] : []),
-    ...(variableNow > spentThisMonth ? [out("expense", "Gastos variables (resto del mes)", variableNow - spentThisMonth)] : []),
+    ...(variableNow > spentThisMonth ? [out("expense", "Día a día, resto del mes (estimado)", variableNow - spentThisMonth)] : []),
     ...goals.flatMap((g) => {
       const pending = pendingGoalContribution(g, ctx.month);
       return pending > 0 ? [out("goal", g.name, pending)] : [];
@@ -210,7 +210,7 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
     minBalanceCents: ctx.settings.minBalanceCents,
     recurring: [
       ...(services ? [{ kind: "bill" as const, direction: "out" as const, label: "Servicios", amountCents: grow(services), fromMonth: next, monthlyGrowth: infl, indexed: true }] : []),
-      ...(variable ? [{ kind: "expense" as const, direction: "out" as const, label: "Gastos variables", amountCents: grow(variable), fromMonth: next, monthlyGrowth: infl, indexed: true }] : []),
+      ...(variable ? [{ kind: "expense" as const, direction: "out" as const, label: "Día a día (estimado)", amountCents: grow(variable), fromMonth: next, monthlyGrowth: infl, indexed: true }] : []),
       ...goals.map((g) => ({ kind: "goal" as const, direction: "out" as const, label: g.name, amountCents: g.monthlyContributionCents, fromMonth: next })),
     ],
     installmentPlans: [],
@@ -241,18 +241,34 @@ export function buildCashflowInput(ctx: FinanceContext, months = 6): CashflowInp
   };
 }
 
+/**
+ * Cómo se estima el gasto del día a día de lo que queda del mes: tu ritmo real por mes menos lo que
+ * ya gastaste este mes (si ya lo pasaste, no se suma nada más).
+ */
+export function restOfMonthEstimate(ctx: FinanceContext) {
+  const spentCents = ctx.transactions.filter(isVariableSpend).reduce((s, t) => s + t.amountCents - t.owedCents, 0);
+  const paceCents = ctx.observedVariableSpendCents ?? ctx.avgVariableSpendCents;
+  return { spentCents, paceCents, restCents: Math.max(0, paceCents - spentCents) };
+}
+
 export interface CashflowSummaryMonth {
   month: YearMonth;
   /** Lo que entra (sueldo, aguinaldo, plazos fijos que vencen). */
   incomeCents: number;
   /** Lo que gastás (alquiler, servicios, cuotas, gastos variables), sin los aportes a objetivos. */
   spendCents: number;
+  /** De eso, lo seguro: alquiler, servicios, vencimientos y cuotas. */
+  knownSpendCents: number;
+  /** De eso, el gasto del día a día estimado (no es seguro). */
+  projectedCents: number;
   /** Lo que separás para tus objetivos ese mes. */
   goalCents: number;
   /** Lo que te sobra: entra menos gastás (antes de separar para objetivos). */
   surplusCents: number;
   /** Plata en tus cuentas de uso diario a fin de mes. */
   cashCents: number;
+  /** Lo mismo, pero sin contar el gasto del día a día estimado (solo lo seguro). */
+  cashKnownCents: number;
   /** Lo ahorrado fuera de esas cuentas: aportes ya hechos, plazos fijos y los aportes proyectados. */
   savedCents: number;
   /** Cuentas + ahorros. */
@@ -283,19 +299,25 @@ export function cashflowSummary(ctx: FinanceContext, proj: ReturnType<typeof pro
       until: a.startDate && a.termDays ? monthOf(fixedTerm({ principalCents: a.balanceCents, annualRateBps: a.annualRateBps ?? 0, startDate: a.startDate, termDays: a.termDays }, ctx.today).maturityDate) : null,
     }));
   let goalsSoFar = 0;
+  let projectedSoFar = 0;
   const months = proj.months.map((m) => {
     const goalCents = m.byKind.goal ?? 0;
     goalsSoFar += goalCents;
     const spendCents = m.outflowCents - goalCents;
+    const projectedCents = m.byKind.expense ?? 0;
+    projectedSoFar += projectedCents;
     const fixed = fixedTerms.filter((f) => !f.until || m.month < f.until).reduce((s, f) => s + f.cents, 0);
     const savedCents = Math.max(0, savedOutside) + fixed + goalsSoFar;
     return {
       month: m.month,
       incomeCents: m.incomeCents,
       spendCents,
+      knownSpendCents: spendCents - projectedCents,
+      projectedCents,
       goalCents,
       surplusCents: m.incomeCents - spendCents,
       cashCents: m.closingCents,
+      cashKnownCents: m.closingCents + projectedSoFar,
       savedCents,
       totalCents: m.closingCents + savedCents,
       bottleneck: m.bottleneck,

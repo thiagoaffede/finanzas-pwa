@@ -328,6 +328,16 @@ export const settings = pgTable("settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/**
+ * Conexiones con servicios externos (por ahora, Google Drive para los backups automáticos).
+ * Guarda tokens: no entra en el backup ni se borra al restaurar.
+ */
+export const integrations = pgTable("integrations", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Suscripciones Web Push (un registro por navegador/dispositivo). */
 export const pushSubscriptions = pgTable("push_subscriptions", {
   endpoint: text("endpoint").primaryKey(),

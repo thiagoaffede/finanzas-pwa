@@ -127,6 +127,13 @@
       "when": 1797276237534,
       "tag": "0017_career",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797342402682,
+      "tag": "0018_goal_month_marks",
+      "breakpoints": true
     }
   ]
 }

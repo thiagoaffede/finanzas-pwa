@@ -181,6 +181,52 @@ describe("aguinaldo antes del sueldo", () => {
   });
 });
 
+describe("aporte del mes a un objetivo (voy a aportar / ya aporté / este mes no)", () => {
+  const account = { id: "a", name: "Banco", kind: "banco" as const, openingBalanceCents: 0, balanceSetAt: "", balanceCents: 0, currency: "ARS" as const, closingDay: null, dueDay: null };
+  const goal = (monthMarks: Record<string, "done" | "skip"> = {}) => ({
+    id: "g", name: "Mudanza", targetCents: 2_800_000_00, savedCents: 0, monthlyContributionCents: 900_000_00, targetDate: "2027-03-03", currency: "ARS" as const, contributions: [], monthMarks,
+  });
+  const ctx = (today: string, marks?: Record<string, "done" | "skip">) => {
+    const c = ctxFor(today);
+    return { ...c, demo: false, bills: [], installments: [], goals: [goal(marks)], rent: null, transactions: [], movements: [], accounts: [account], avgVariableSpendCents: 0, observedVariableSpendCents: 0, settings: { ...c.settings, bufferCents: 0 } } as unknown as FinanceContext;
+  };
+  const sac = Math.round((500_000_00 * 44) / 184);
+  const decGoal = (c: FinanceContext) => projectCashflow(buildCashflowInput(c)).months[0].byKind.goal ?? 0;
+
+  it("pendiente con el aguinaldo por cobrar: sale del aguinaldo, no de la plata de hoy", () => {
+    const d = buildDashboard(ctx("2026-12-15"));
+    expect(d.goalSource).toEqual({ from: "aguinaldo", date: "2026-12-18" });
+    expect(d.goalPendingCents).toBe(900_000_00);
+    expect(d.safe.remainingCents).toBe(0);
+    expect(d.safe.incomeBefore).toMatchObject({ goalsCents: 900_000_00, leftCents: sac - 900_000_00 });
+  });
+
+  it("antes del cobro del mes, sale del sueldo", () => {
+    const d = buildDashboard(ctx("2026-12-01"));
+    expect(d.goalSource).toEqual({ from: "sueldo", date: "2026-12-03" });
+    expect(d.safe.goalContributionsCents).toBe(0);
+  });
+
+  it("sin cobros que falten en el mes, sale de la plata de hoy", () => {
+    const d = buildDashboard(ctx("2026-12-20"));
+    expect(d.goalSource).toEqual({ from: "hoy" });
+    expect(d.safe.goalContributionsCents).toBe(900_000_00);
+    expect(d.safe.remainingCents).toBe(-900_000_00);
+  });
+
+  it("'ya aporté' y 'este mes no' sacan el aporte del mes de todos lados; el mes que viene vuelve a contar", () => {
+    expect(decGoal(ctx("2026-12-15"))).toBe(900_000_00);
+    for (const mark of ["done", "skip"] as const) {
+      const c = ctx("2026-12-20", { "2026-12": mark });
+      const d = buildDashboard(c);
+      expect(d.goalPendingCents).toBe(0);
+      expect(d.safe.remainingCents).toBe(0);
+      expect(decGoal(c)).toBe(0);
+      expect(projectCashflow(buildCashflowInput(c)).months[1].byKind.goal).toBe(900_000_00);
+    }
+  });
+});
+
 describe("te deben", () => {
   it("agrupa por persona lo que falta devolver, de cualquier mes", () => {
     const r = owedByPerson([

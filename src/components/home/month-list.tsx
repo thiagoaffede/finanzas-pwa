@@ -41,6 +41,7 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
   const [presets, setPresets] = useState(false);
   const [budgetEdit, setBudgetEdit] = useState(false);
   const [autopick, setAutopick] = useState<{ targets: AutopickTarget[]; review: boolean } | null>(null);
+  const [emptying, setEmptying] = useState(false);
   const [plan, setPlanState] = useState<ShopPlan>(() => parsePlan(list.shopPlan));
 
   const open = list.items.filter((i) => i.status !== "comprado");
@@ -73,6 +74,17 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
   async function patch(i: HomeListItem, body: Record<string, unknown>) {
     const r = await send(`/api/home/items/${i.id}`, "PATCH", body);
     if (!r.ok) return toast(r.error, "bad");
+    router.refresh();
+  }
+
+  /** Destilda todo lo del carrito: vuelve a "para comprar" (no se borra nada). */
+  async function emptyCart() {
+    setEmptying(true);
+    const rs = await Promise.all(cart.map((i) => send(`/api/home/items/${i.id}`, "PATCH", { status: "pendiente" })));
+    setEmptying(false);
+    const bad = rs.find((r) => !r.ok);
+    if (bad && !bad.ok) toast(bad.error, "bad");
+    else toast("Carrito vacío");
     router.refresh();
   }
 
@@ -172,8 +184,13 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
           </CollapsibleSection>
         )}
         {canSave && cart.length > 0 && (
-          <div className="sticky bottom-24 mt-3 lg:bottom-4">
-            <Button className="w-full" size="lg" onClick={() => setCheckout({ items: cart, store: groups.length === 1 ? groups[0].store : null })}>
+          <div className="sticky bottom-24 mt-3 flex gap-2 lg:bottom-4">
+            <Button variant="outline" size="lg" className="shrink-0 px-4" onClick={emptyCart} disabled={emptying} aria-label="Vaciar carrito">
+              {emptying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              <span className="hidden sm:inline">Vaciar carrito</span>
+              <span className="sm:hidden">Vaciar</span>
+            </Button>
+            <Button className="min-w-0 flex-1" size="lg" onClick={() => setCheckout({ items: cart, store: groups.length === 1 ? groups[0].store : null })}>
               <ShoppingCart className="h-4 w-4" />
               Cerrar compra ({cart.length})
             </Button>

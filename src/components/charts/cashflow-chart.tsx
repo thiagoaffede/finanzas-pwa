@@ -7,12 +7,16 @@ export interface CashflowPoint {
   month: string;
   /** Lo que entra (sueldo, aguinaldo…). */
   ingresos: number;
-  /** Lo que gastás, sin los aportes a objetivos. */
+  /** Lo que gastás, sin los aportes a objetivos (incluye el día a día estimado). */
   gastos: number;
+  /** De `gastos`, el día a día estimado (no es seguro). Si no se da, todo `gastos` se muestra como seguro. */
+  estimado?: number;
   /** Lo que separás para objetivos. */
   objetivos: number;
   /** Plata en tus cuentas a fin de mes. */
   cuentas: number;
+  /** Plata en tus cuentas a fin de mes contando solo lo seguro (sin el día a día estimado). */
+  cuentasSeguro?: number;
   /** Cuentas + lo ahorrado (si se conoce). */
   total?: number;
   bottleneck: boolean;
@@ -40,11 +44,21 @@ function TooltipBox({ active, payload, label: l }: { active?: boolean; payload?:
     <div className="min-w-56 space-y-0.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-sm">
       <p className="mb-1 font-medium text-ink">{l ? label(l) : ""}</p>
       <Row name="Entra" value={p.ingresos} color="var(--color-series-1)" />
-      <Row name="Gastás" value={p.gastos} color="var(--color-series-2)" />
+      {p.estimado ? (
+        <>
+          <Row name="Gastos seguros" value={p.gastos - p.estimado} color="var(--color-series-2)" />
+          <Row name="Día a día (estimado)" value={p.estimado} color="color-mix(in srgb, var(--color-series-2) 35%, transparent)" />
+        </>
+      ) : (
+        <Row name="Gastás" value={p.gastos} color="var(--color-series-2)" />
+      )}
       <Row name="Te sobra" value={p.ingresos - p.gastos} strong />
       {p.objetivos > 0 && <Row name="Separás para objetivos" value={p.objetivos} />}
       <div className="my-1 border-t border-border" />
       <Row name="En tus cuentas" value={p.cuentas} color="var(--color-ink)" />
+      {p.cuentasSeguro !== undefined && p.estimado !== undefined && p.cuentasSeguro !== p.cuentas && (
+        <Row name="Solo con lo seguro" value={p.cuentasSeguro} />
+      )}
       {p.total !== undefined && <Row name="Con lo ahorrado" value={p.total} color="var(--color-series-3)" strong />}
     </div>
   );
@@ -54,7 +68,10 @@ function TooltipBox({ active, payload, label: l }: { active?: boolean; payload?:
  * Por mes: lo que entra y lo que gastás (barras), la plata que te queda en las cuentas y el total
  * sumando lo ahorrado en objetivos y plazos fijos (líneas). Una sola escala en pesos.
  */
-export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; height?: number }) {
+export function CashflowChart({ data: raw, height = 260 }: { data: CashflowPoint[]; height?: number }) {
+  // Las barras de gasto se apilan: lo seguro abajo y el día a día estimado arriba, más claro.
+  const split = raw.some((d) => d.estimado !== undefined);
+  const data = raw.map((d) => ({ ...d, seguros: d.gastos - (d.estimado ?? 0), estimadoBar: d.estimado ?? 0 }));
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer>
@@ -65,7 +82,14 @@ export function CashflowChart({ data, height = 260 }: { data: CashflowPoint[]; h
           <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--color-surface-muted)" }} />
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
           <Bar dataKey="ingresos" name="Entra" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="gastos" name="Gastás" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          {split ? (
+            <>
+              <Bar dataKey="seguros" stackId="g" name="Gastos seguros" fill="var(--color-series-2)" maxBarSize={22} />
+              <Bar dataKey="estimadoBar" stackId="g" name="Día a día (estimado)" fill="var(--color-series-2)" fillOpacity={0.35} radius={[4, 4, 0, 0]} maxBarSize={22} />
+            </>
+          ) : (
+            <Bar dataKey="gastos" name="Gastás" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          )}
           <Line dataKey="cuentas" name="En tus cuentas" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
           {data.some((d) => d.total !== undefined) && <Line dataKey="total" name="Con lo ahorrado" stroke="var(--color-series-3)" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />}
         </ComposedChart>

@@ -26,7 +26,7 @@ import { MonthCalendar } from "@/components/dashboard/month-calendar";
 import { TodoPanel } from "@/components/dashboard/todo-panel";
 import { StudyToday } from "@/components/dashboard/study-today";
 import { minutesLabel } from "@/components/study/format";
-import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson, goalPerPayday } from "@/lib/dashboard";
+import { buildDashboard, cashflowSummary, dueItems, moneyPlan, owedByPerson, goalPerPayday, restOfMonthEstimate } from "@/lib/dashboard";
 import { loadFinanceContext } from "@/lib/data/context";
 import { addDays, addMonths, diffDays, formatARS, formatPct, todayAR } from "@/lib/finance";
 import { dateLabel, monthLabel } from "@/lib/labels";
@@ -462,7 +462,7 @@ export default async function DashboardPage() {
           <div>
             <CardTitle>Flujo de caja, próximos 6 meses</CardTitle>
             <CardDescription>
-              Arranca con lo que tenés hoy en tus cuentas ({formatARS(flow.opening)}) y suma lo que va a entrar y salir cada mes. Tocá un mes para ver el detalle.
+              Arranca con lo que tenés hoy en tus cuentas ({formatARS(flow.opening)}) y suma lo que va a entrar y salir cada mes. El gasto del día a día es una estimación y va aparte, más claro. Tocá un mes para ver el detalle.
             </CardDescription>
           </div>
           <TrendingUp className="h-4 w-4 text-ink-3" />
@@ -472,8 +472,10 @@ export default async function DashboardPage() {
             month: m.month,
             ingresos: m.incomeCents,
             gastos: m.spendCents,
+            estimado: m.projectedCents,
             objetivos: m.goalCents,
             cuentas: m.cashCents,
+            cuentasSeguro: m.cashKnownCents,
             total: m.totalCents,
             bottleneck: m.bottleneck,
           }))}
@@ -492,7 +494,7 @@ export default async function DashboardPage() {
             </p>
           </div>
         )}
-        <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={!ctx.demo} />
+        <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={!ctx.demo} thisMonth={{ month: ctx.month, ...restOfMonthEstimate(ctx) }} />
       </Card>
 
       <Link

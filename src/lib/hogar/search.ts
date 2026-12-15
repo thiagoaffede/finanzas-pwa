@@ -58,7 +58,7 @@ export function groupHits(results: Partial<Record<Store, StoreHit[]>>, term: str
 }
 
 const AREA_WORDS: [Area, RegExp][] = [
-  ["limpieza", /\b(detergente|lavandina|limpiador|desinfectante|suavizante|jab[oó]n (en polvo|l[ií]quido) para ropa|esponja|trapo|rejilla|bolsas? de residuos|insecticida|cif|procenex|ayud[ií]n|skip|ariel|ala\b)/i],
+  ["limpieza", /\b(detergente|lavandina|limpiador|desinfectante|suavizante|jab[oó]n (en polvo|l[ií]quido)? ?para (la )?ropa|rollo de cocina|papel de cocina|esponja|trapo|rejilla|bolsas? de residuos|insecticida|cif|procenex|ayud[ií]n|skip|ariel|ala\b)/i],
   ["higiene", /\b(shampoo|champ[uú]|acondicionador|desodorante|crema dental|dent[ií]frico|cepillo dental|papel higi[eé]nico|jab[oó]n de tocador|toallitas|toallas femeninas|afeitar|algod[oó]n|pañales)/i],
   ["bebidas", /\b(gaseosa|agua|jugo|cerveza|vino|soda|coca|sprite|fernet|aperitivo|bebida|energizante)/i],
   ["mascotas", /\b(perro|gato|alimento balanceado|piedras sanitarias)/i],

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { AREAS, PRIORITIES, ROOMS } from "./types";
+import { AREAS, PRIORITIES, ROOMS, STORES } from "./types";
+import { PICK_MODES } from "./autopick";
+import { STRATEGIES } from "./shop-plan";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha YYYY-MM-DD");
 const text = (max: number) => z.string().trim().max(max);
@@ -21,6 +23,7 @@ const productFields = {
     .refine((v) => !v || /^https:\/\//i.test(v), "Foto: link https")
     .nullish(),
   notes: text(300).nullish(),
+  wanted: text(120).nullish(),
 };
 export const productInput = z.object({
   ...productFields,
@@ -50,9 +53,17 @@ const itemFields = {
 export const itemInput = z.object({ ...itemFields, qty: qty.default(1), status: itemFields.status.optional() });
 export const itemPatch = z.object(itemFields).partial();
 
+export const shopPlanInput = z.object({
+  mode: z.enum(PICK_MODES),
+  strategy: z.enum(STRATEGIES),
+  store: z.enum(STORES).nullable(),
+  areaStores: z.partialRecord(z.enum(AREAS), z.enum(STORES)),
+});
+
 export const listPatch = z.object({
   budgetCents: cents.nullable().optional(),
   goalId: z.string().uuid().nullable().optional(),
+  shopPlan: shopPlanInput.optional(),
 });
 
 export const checkoutInput = z.object({

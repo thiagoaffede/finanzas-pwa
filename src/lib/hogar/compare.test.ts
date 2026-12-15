@@ -4,7 +4,7 @@ import type { HomeProduct } from "./types";
 
 const base: HomeProduct = {
   id: "p1", name: "Yerba Playadito 1 kg", area: "alimentos", usualQty: 2, monthly: true, ean: "7793704000928",
-  coopeCode: "281332", vitalSku: "174988", vitalPackUnits: 5, vitalByPack: false, imageUrl: null, lastPaidCents: null, notes: null,
+  coopeCode: "281332", vitalSku: "174988", vitalPackUnits: 5, vitalByPack: false, imageUrl: null, lastPaidCents: null, notes: null, wanted: null,
   prices: {
     coope: { store: "coope", date: "2026-12-14", priceCents: 529000, promoCents: null, promoLabel: null },
     vital: { store: "vital", date: "2026-12-14", priceCents: 412900, promoCents: null, promoLabel: null },

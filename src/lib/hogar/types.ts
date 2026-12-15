@@ -76,6 +76,8 @@ export interface HomeProduct {
   imageUrl: string | null;
   lastPaidCents: number | null;
   notes: string | null;
+  /** Lo que pediste en la lista cuando se eligió ("Yerba 1 kg"). */
+  wanted: string | null;
   /** Último precio conocido en cada súper. */
   prices: Partial<Record<Store, StorePrice>>;
 }
@@ -106,6 +108,8 @@ export interface HomeList {
   name: string;
   budgetCents: number | null;
   goalId: string | null;
+  /** Lista del mes: cómo armar el changuito (ver shop-plan.ts). Sin tipo acá para no importar en círculo. */
+  shopPlan?: unknown;
   items: HomeListItem[];
 }
 

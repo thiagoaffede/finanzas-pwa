@@ -66,6 +66,8 @@ export async function passwordMatches(candidate: string, env: Record<string, str
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
+    // Página pública de privacidad (la pide Google para publicar el acceso a Drive).
+    pathname === "/privacidad" ||
     pathname.startsWith("/api/auth/") ||
     pathname === "/api/health" ||
     // El cron se autentica con CRON_SECRET (ver la ruta), no con la cookie.

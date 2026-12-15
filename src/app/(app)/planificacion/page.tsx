@@ -9,7 +9,7 @@ import { GoalContributions } from "@/components/forms/goal-contributions";
 import { dateLabel, monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { PlannedSpend } from "@/components/forms/planned-spend";
-import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday, pendingGoalContribution, type GoalSource } from "@/lib/dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday, pendingGoalContribution, restOfMonthEstimate, type GoalSource } from "@/lib/dashboard";
 import { GoalMonthMark } from "@/components/forms/goal-month-mark";
 import { availableBalance, loadFinanceContext, type FinanceContext } from "@/lib/data/context";
 import { addMonths, formatARS, formatPct, formatUSD, planGoal, priceVsInflation, todayAR } from "@/lib/finance";
@@ -186,22 +186,24 @@ export default async function PlanificacionPage() {
         <CardHeader>
           <div>
             <CardTitle>Flujo de caja proyectado</CardTitle>
-            <CardDescription>Ingresos estimados, vencimientos, cuotas, alquiler ajustado y aportes a objetivos.</CardDescription>
+            <CardDescription>Ingresos, vencimientos, cuotas, alquiler ajustado y aportes a objetivos. El día a día es una estimación: &quot;Solo lo seguro&quot; muestra cómo quedan tus cuentas sin contarlo.</CardDescription>
           </div>
         </CardHeader>
         <div className="mb-4">
-          <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={canSave} />
+          <PlannedSpend plannedCents={ctx.settings.plannedVariableCents ?? null} observedCents={ctx.observedVariableSpendCents} canSave={canSave} thisMonth={{ month: ctx.month, ...restOfMonthEstimate(ctx) }} />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="text-left text-[11px] text-ink-3">
                 <th className="py-1 font-normal">Mes</th>
                 <th className="py-1 text-right font-normal">Ingresos</th>
                 <th className="py-1 text-right font-normal">Alquiler</th>
                 <th className="py-1 text-right font-normal">Cuotas</th>
-                <th className="py-1 text-right font-normal">Servicios y gastos</th>
+                <th className="py-1 text-right font-normal">Servicios y vencimientos</th>
+                <th className="py-1 text-right font-normal">Día a día (estimado)</th>
                 <th className="py-1 text-right font-normal">Objetivos</th>
+                <th className="py-1 text-right font-normal">Solo lo seguro</th>
                 <th className="py-1 text-right font-normal">En cuentas</th>
                 <th className="py-1 text-right font-normal">Con ahorros</th>
                 <th className="py-1 pl-3 font-normal" />
@@ -214,8 +216,10 @@ export default async function PlanificacionPage() {
                   <td className="num py-2 text-right">{formatARS(r.incomeCents)}</td>
                   <td className="num py-2 text-right">{formatARS(r.byKind.rent ?? 0)}</td>
                   <td className="num py-2 text-right">{formatARS(r.byKind.installment ?? 0)}</td>
-                  <td className="num py-2 text-right">{formatARS((r.byKind.bill ?? 0) + (r.byKind.expense ?? 0))}</td>
+                  <td className="num py-2 text-right">{formatARS(r.byKind.bill ?? 0)}</td>
+                  <td className="num py-2 text-right text-ink-3">{formatARS(r.byKind.expense ?? 0)}</td>
                   <td className="num py-2 text-right">{formatARS(r.byKind.goal ?? 0)}</td>
+                  <td className={`num py-2 text-right ${(flow.months[i]?.cashKnownCents ?? 0) < 0 ? "text-bad" : "text-ink-2"}`}>{formatARS(flow.months[i]?.cashKnownCents ?? r.closingCents)}</td>
                   <td className={`num py-2 text-right font-medium ${r.closingCents < 0 ? "text-bad" : ""}`}>{formatARS(r.closingCents)}</td>
                   <td className="num py-2 text-right text-ink-2">{formatARS(flow.months[i]?.totalCents ?? r.closingCents)}</td>
                   <td className="py-2 pl-3">{r.bottleneck && <Badge tone="bad" title={r.reasons.join(" · ")}>Ajustado</Badge>}</td>

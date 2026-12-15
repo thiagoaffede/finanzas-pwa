@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadDemo, type FinanceContext } from "@/lib/data/context";
-import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson, fixedByCategory, goalPerPayday } from "./dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, nextIncome, owedByPerson, fixedByCategory, goalPerPayday, restOfMonthEstimate } from "./dashboard";
 import { projectCashflow } from "@/lib/finance";
 
 /** Caso real: entró a trabajar el 18/11, cobra el 3.er día hábil. */
@@ -227,6 +227,19 @@ describe("aporte del mes a un objetivo (voy a aportar / ya aporté / este mes no
   });
 });
 
+describe("flujo de caja: el día a día estimado va aparte", () => {
+  it("separa lo seguro de lo estimado y calcula las cuentas solo con lo seguro", () => {
+    const c = ctxFor("2026-12-15");
+    const ctx = { ...c, demo: false, installments: [], goals: [], rent: null, accounts: [], avgVariableSpendCents: 300_000_00, observedVariableSpendCents: 300_000_00 } as unknown as FinanceContext;
+    const est = restOfMonthEstimate(ctx);
+    const { months } = cashflowSummary(ctx, projectCashflow(buildCashflowInput(ctx)));
+    expect(months[0].projectedCents).toBe(est.restCents);
+    expect(months[0].knownSpendCents + months[0].projectedCents).toBe(months[0].spendCents);
+    expect(months[1].projectedCents).toBeGreaterThan(0);
+    expect(months[1].cashKnownCents).toBe(months[1].cashCents + months[0].projectedCents + months[1].projectedCents);
+  });
+});
+
 describe("te deben", () => {
   it("agrupa por persona lo que falta devolver, de cualquier mes", () => {
     const r = owedByPerson([
@@ -287,9 +300,9 @@ describe("gasto previsto por mes", () => {
     const c = ctxFor("2026-12-14");
     const ctx = { ...c, demo: false, bills: [], billHistory: {}, installments: [], goals: [], rent: null, transactions: [], movements: [], avgVariableSpendCents: 100_000_00, observedVariableSpendCents: 600_000_00 } as FinanceContext;
     const input = buildCashflowInput(ctx);
-    const rest = input.oneOff.find((x) => x.label === "Gastos variables (resto del mes)");
+    const rest = input.oneOff.find((x) => x.label === "Día a día, resto del mes (estimado)");
     expect(rest?.amountCents).toBe(600_000_00);
-    const rec = input.recurring.find((x) => x.label === "Gastos variables");
+    const rec = input.recurring.find((x) => x.label === "Día a día (estimado)");
     expect(rec?.amountCents).toBe(Math.round(100_000_00 * (1 + ctx.settings.monthlyInflation)));
   });
 });

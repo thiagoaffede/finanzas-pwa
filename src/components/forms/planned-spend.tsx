@@ -12,7 +12,20 @@ import { formatARS } from "@/lib/finance/money";
  * Cuánto pensás gastar por mes en el día a día, para proyectar los meses que vienen.
  * Sin cargarlo, la proyección usa lo que venís gastando (un mes de muchos gastos la infla).
  */
-export function PlannedSpend({ plannedCents, observedCents, canSave }: { plannedCents: number | null; observedCents: number; canSave: boolean }) {
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+export function PlannedSpend({
+  plannedCents,
+  observedCents,
+  canSave,
+  thisMonth,
+}: {
+  plannedCents: number | null;
+  observedCents: number;
+  canSave: boolean;
+  /** Cómo se estima lo que queda del mes en curso. */
+  thisMonth?: { month: string; spentCents: number; paceCents: number; restCents: number };
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(plannedCents ?? 0);
@@ -30,6 +43,20 @@ export function PlannedSpend({ plannedCents, observedCents, canSave }: { planned
 
   return (
     <div className="mt-3 rounded-xl border border-border px-3 py-2.5 text-xs text-ink-2">
+      {thisMonth && (
+        <p className="mb-2 border-b border-border pb-2">
+          <span className="font-medium text-ink">Día a día de {MONTHS[Number(thisMonth.month.slice(5, 7)) - 1]} (estimado):</span>{" "}
+          ya gastaste <span className="num font-medium text-ink">{formatARS(thisMonth.spentCents)}</span>.{" "}
+          {thisMonth.restCents > 0 ? (
+            <>
+              A tu ritmo ({formatARS(thisMonth.paceCents)} por mes) estimo{" "}
+              <span className="num font-medium text-ink">{formatARS(thisMonth.restCents)}</span> más hasta fin de mes. Es una proyección, no un gasto seguro.
+            </>
+          ) : (
+            <>Ya pasaste tu ritmo de {formatARS(thisMonth.paceCents)} por mes, así que no proyecto más gasto este mes.</>
+          )}
+        </p>
+      )}
       {!editing ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0">

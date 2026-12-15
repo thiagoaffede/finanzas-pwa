@@ -403,16 +403,24 @@ export function billAnomalies(ctx: FinanceContext) {
 /**
  * Lo que falta apartar este mes para un objetivo: el aporte mensual menos lo que ya aportaste
  * desde tus cuentas este mes (eso ya bajó el saldo, no se descuenta dos veces).
+ * Si marcaste el mes como "ya aporté" o "este mes no", no falta nada.
  */
 export function pendingGoalContribution(
-  g: { monthlyContributionCents: number; contributions?: { date: string; amountCents: number; fromAccountId: string | null }[] },
+  g: {
+    monthlyContributionCents: number;
+    contributions?: { date: string; amountCents: number; fromAccountId: string | null }[];
+    monthMarks?: Record<string, "done" | "skip">;
+  },
   month: string,
 ) {
+  if (g.monthMarks?.[month]) return 0;
   const paid = (g.contributions ?? [])
     .filter((c) => c.fromAccountId && c.date.startsWith(month))
     .reduce((s, c) => s + c.amountCents, 0);
   return Math.max(0, g.monthlyContributionCents - paid);
 }
+
+export type GoalSource = { from: "hoy" } | { from: "aguinaldo" | "sueldo"; date: ISODate };
 
 export function buildDashboard(ctx: FinanceContext) {
   const items = dueItems(ctx);
@@ -439,6 +447,18 @@ export function buildDashboard(ctx: FinanceContext) {
   // - "sin-saldo": todavía no cobraste este mes y no hay cuentas: no hay con qué calcular.
   // - "sueldo": el sueldo del mes menos vencimientos, objetivos y lo ya gastado.
   const basis: "saldo" | "sin-saldo" | "sueldo" = cashAccounts.length ? "saldo" : !ctx.demo && paidThisMonth === 0 ? "sin-saldo" : "sueldo";
+  // De dónde sale lo que falta aportar este mes: si antes de fin de mes entra plata (aguinaldo o sueldo),
+  // se separa de ese cobro; si no, de la plata que tenés hoy.
+  const monthEnd = lastDayOfMonth(ctx.month);
+  const sacFirst = next?.sac && next.sac.date <= next.salary.date ? next.sac : null;
+  const goalSource: GoalSource =
+    basis !== "saldo" || goalContributionsCents === 0
+      ? { from: "hoy" }
+      : sacFirst && sacFirst.date <= monthEnd
+        ? { from: "aguinaldo", date: sacFirst.date }
+        : next && next.salary.date <= monthEnd
+          ? { from: "sueldo", date: next.salary.date }
+          : { from: "hoy" };
   const safe =
     basis === "sueldo"
       ? calculateSafeToSpend({
@@ -454,7 +474,8 @@ export function buildDashboard(ctx: FinanceContext) {
           balanceCents: basis === "saldo" ? availableBalance(ctx).cents : 0,
           untilDate: next?.salary.date ?? lastDayOfMonth(ctx.month),
           obligations,
-          goalContributionsCents: basis === "saldo" ? goalContributionsCents : 0,
+          goalContributionsCents: basis === "saldo" && goalSource.from === "hoy" ? goalContributionsCents : 0,
+          goalsFromIncomeCents: goalSource.from === "aguinaldo" ? goalContributionsCents : 0,
           bufferCents: ctx.settings.bufferCents,
           // El aguinaldo que cae antes del sueldo también es plata para llegar al cobro.
           incomeBefore: basis === "saldo" && next?.sac && next.sac.date <= next.salary.date ? { label: "aguinaldo", date: next.sac.date, amountCents: next.sac.amountCents } : undefined,
@@ -476,6 +497,9 @@ export function buildDashboard(ctx: FinanceContext) {
     basis,
     budget: budgetSummary(ctx),
     goalContributedCents,
+    /** Lo que falta aportar este mes a objetivos (sin los marcados) y de qué plata sale. */
+    goalPendingCents: goalContributionsCents,
+    goalSource,
   };
 }
 

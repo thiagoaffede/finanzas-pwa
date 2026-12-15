@@ -9,7 +9,8 @@ import { GoalContributions } from "@/components/forms/goal-contributions";
 import { dateLabel, monthLabel, PROVIDER_NAME } from "@/lib/labels";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { PlannedSpend } from "@/components/forms/planned-spend";
-import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday } from "@/lib/dashboard";
+import { buildCashflowInput, buildDashboard, cashflowSummary, goalPerPayday, pendingGoalContribution, type GoalSource } from "@/lib/dashboard";
+import { GoalMonthMark } from "@/components/forms/goal-month-mark";
 import { availableBalance, loadFinanceContext, type FinanceContext } from "@/lib/data/context";
 import { addMonths, formatARS, formatPct, formatUSD, planGoal, priceVsInflation, todayAR } from "@/lib/finance";
 import { getUsdRate, usdToArs } from "@/lib/market/usd-rate";
@@ -20,6 +21,15 @@ export const metadata: Metadata = { title: "Objetivos y planificación" };
 export const dynamic = "force-dynamic";
 
 const ml = monthLabel;
+const MONTH_NAMES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** Qué pasa con el aporte del mes si queda como "voy a aportar". */
+function pendingText(pendingCents: number, monthlyCents: number, source: GoalSource, fmt: (c: number) => string) {
+  if (pendingCents <= 0) return `Ya cargaste aportes por ${fmt(monthlyCents)} este mes.`;
+  const falta = pendingCents < monthlyCents ? `Faltan ${fmt(pendingCents)} de ${fmt(monthlyCents)}` : `Faltan ${fmt(pendingCents)}`;
+  if (source.from === "hoy") return `${falta}: los resto en "Cuánto podés gastar".`;
+  return `${falta}: los separás del ${source.from} del ${dateLabel(source.date).slice(0, 5)}, no de la plata que tenés hoy.`;
+}
 
 /** Precios a comparar con la inflación: servicios (de las boletas) y, en modo ejemplo, algunos productos. */
 function priceRows(ctx: FinanceContext) {
@@ -149,6 +159,21 @@ export default async function PlanificacionPage() {
                       : `Te quedarían ${formatARS(perPay.leftCents)} para vivir hasta esa fecha: unos ${formatARS(perPay.leftPerMonthCents)} por mes.`}
                   </p>
                 </div>
+              )}
+              {g.monthlyContributionCents > 0 && g.savedCents < g.targetCents && (
+                <GoalMonthMark
+                  goalId={g.id}
+                  month={ctx.month}
+                  monthName={MONTH_NAMES[Number(ctx.month.slice(5, 7)) - 1]}
+                  mark={g.monthMarks?.[ctx.month] ?? null}
+                  pendingText={pendingText(
+                    pendingGoalContribution({ ...g, monthMarks: undefined }, ctx.month),
+                    g.monthlyContributionCents,
+                    d.goalSource,
+                    fmt,
+                  )}
+                  canSave={canSave}
+                />
               )}
               <GoalContributions goal={g} accounts={ctx.accounts} canSave={canSave} />
             </Card>

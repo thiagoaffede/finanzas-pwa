@@ -150,6 +150,8 @@ export interface GoalView {
   monthlyContributionCents: number;
   targetDate: ISODate | null;
   currency: "ARS" | "USD";
+  /** Marca del aporte por mes: "done" ya aporté, "skip" este mes no. Sin marca: lo voy a aportar. */
+  monthMarks?: Record<string, "done" | "skip">;
   /** Aportes cargados, del más nuevo al más viejo. */
   contributions: repo.GoalContributionView[];
 }
@@ -362,6 +364,7 @@ export async function loadFromDb(db: Db, today: ISODate): Promise<FinanceContext
       monthlyContributionCents: g.monthlyContributionCents ?? 0,
       targetDate: g.targetDate,
       currency: g.currency,
+      monthMarks: g.monthMarks ?? {},
       contributions: g.contributions,
     })),
     accounts,

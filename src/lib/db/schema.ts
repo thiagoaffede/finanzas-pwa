@@ -259,6 +259,11 @@ export const goals = pgTable("goals", {
   targetDate: date("target_date"),
   monthlyContributionCents: cents("monthly_contribution_cents"),
   accountId: uuid("account_id").references(() => accounts.id),
+  /**
+   * Cómo quedó el aporte de cada mes ("YYYY-MM"): "done" = ya aporté (aunque no lo haya cargado),
+   * "skip" = este mes no aporto. Sin marca = lo voy a aportar (cuenta como pendiente).
+   */
+  monthMarks: jsonb("month_marks").$type<Record<string, "done" | "skip">>().notNull().default({}),
   archived: boolean("archived").notNull().default(false),
   ...timestamps,
 });

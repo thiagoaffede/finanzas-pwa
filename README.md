@@ -104,6 +104,7 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 ### 🔒 Tus datos
 - **Backup completo** en un archivo (opcionalmente con los PDF y fotos), y **restauración** con revisión previa y doble confirmación. Si algo falla a mitad de camino, vuelve a como estaba.
 - **Exportación a Excel** con 8 hojas (movimientos, servicios, cuotas, cuentas, transferencias, objetivos, sueldos y resumen mensual), y CSV compatible con Excel en español.
+- **Backup automático en Google Drive**: todos los días sube el backup a una carpeta de tu Drive (guarda los últimos 30) y actualiza una planilla de Google Sheets con todos los datos para analizarlos. Se conecta desde Backup y exportar (ver [Backup en Google Drive](#backup-en-google-drive)).
 - Aviso en el inicio si pasó más de un mes sin backup.
 - Todo protegido con contraseña.
 
@@ -131,6 +132,8 @@ Un cron de Vercel llama a `/api/cron/due-alerts` a las 8 de la mañana (hora arg
 2. Busca una **circular nueva de FAECYS** y, si la hay, carga las escalas.
 3. Sincroniza el **calendario de Moodle**, si cargaste el link.
 4. Manda los avisos push: **fechas de estudio**, **presupuesto** al 80 % o pasado, **día de cobro** y **vencimientos**.
+
+Otro cron, a las 6 de la mañana, llama a `/api/cron/drive-backup` y sube el backup a Google Drive si está conectado.
 
 Si el cron no corrió (por ejemplo, en local), al abrir Configuración o Sueldo y alquiler la app actualiza índices y escalas con más de 20 horas en segundo plano.
 
@@ -190,12 +193,28 @@ Para usarla en serio, conectá una base (abajo).
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | para avisos | Claves de Web Push: `npx web-push generate-vapid-keys`. |
 | `VAPID_SUBJECT` | para avisos | Tu mail (`mailto:...`) o la URL `https://` de la app. Apple rechaza dominios inventados. |
 | `CRON_SECRET` | recomendada | Protege el cron diario de `vercel.json` (`/api/cron/due-alerts`, 8 a. m. hora argentina). Sin ella el cron no corre: ni índices, ni escalas, ni Moodle, ni avisos. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Drive | Cliente OAuth de Google para el backup automático en Drive. |
+| `GOOGLE_REDIRECT_URI` | opcional | Fija la URL de vuelta de Google si no es `https://<tu app>/api/drive/callback`. |
 | `ANTHROPIC_API_KEY` | opcional, paga | Lectura con IA de fotos de boletas y recibos. Sin ella, los PDF digitales se leen gratis. |
 | `EXTRACTION_MODEL` | opcional | Modelo para esa lectura. |
 | `DOLLAR_API_URL`, `DOLLAR_CACHE_MINUTES` | opcional | De dónde se toman las cotizaciones del dólar y cada cuánto se refrescan. |
 
 Todas están documentadas, sin valores, en [`.env.example`](.env.example).
 **Nunca subas credenciales al repo**: van en `.env.local` o en las variables de Vercel.
+
+### Backup en Google Drive
+
+Una sola vez, en [Google Cloud Console](https://console.cloud.google.com/) con tu cuenta de Google:
+
+1. Creá un proyecto (por ejemplo, "Mis Finanzas").
+2. En **APIs y servicios → Biblioteca**, buscá **Google Drive API** y habilitala.
+3. En **Google Auth Platform** (pantalla de consentimiento OAuth): tipo **Externo**, nombre de la app y tu mail. En **Acceso a datos** agregá el permiso `.../auth/drive.file`.
+4. En **Público**, tocá **Publicar app** (pasarla a *En producción*). Si queda *En prueba*, Google corta el permiso a los 7 días. Con `drive.file` no hace falta verificación.
+5. En **Clientes → Crear cliente**: tipo **Aplicación web**, y en *URI de redireccionamiento autorizados* poné `https://<tu app>.vercel.app/api/drive/callback`.
+6. Copiá el ID y el secreto del cliente a Vercel como `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y volvé a desplegar.
+7. En la app, **Más → Backup y exportar → Conectar Google Drive**. Google puede avisar que la app no está verificada: es tu propia app, tocá *Avanzado → Ir a…*.
+
+La app sólo ve los archivos que crea (carpeta *Finanzas - backups*), no el resto de tu Drive. El permiso no entra en el backup.
 
 ## Cómo está armada
 

@@ -63,7 +63,9 @@ export interface IncomeBeforeResult {
   /** Vencimientos que caen desde ese día y se pagan con esa plata. */
   covered: Obligation[];
   coveredCents: Cents;
-  /** Lo que queda de esa plata después de esos vencimientos. */
+  /** Aportes a objetivos de este mes que separás de esa plata (no de la de hoy). */
+  goalsCents: Cents;
+  /** Lo que queda de esa plata después de esos vencimientos y aportes. */
   leftCents: Cents;
   /** Desde ese día hasta el cobro: cuánto por día. */
   perDayCents: Cents;
@@ -131,6 +133,8 @@ export interface SafeFromBalanceInput {
    * se reparte lo que tenés; los vencimientos desde ese día se pagan con esa plata y lo que sobra se muestra aparte.
    */
   incomeBefore?: { label: string; date: ISODate; amountCents: Cents };
+  /** Aportes a objetivos de este mes que salen de `incomeBefore` en vez de la plata de hoy. */
+  goalsFromIncomeCents?: Cents;
 }
 
 /**
@@ -157,9 +161,10 @@ export function calculateSafeFromBalance(input: SafeFromBalanceInput): SafeToSpe
   let incomeBefore: IncomeBeforeResult | undefined;
   if (inc) {
     const coveredCents = covered.reduce((s, o) => s + o.amountCents, 0);
-    const leftCents = inc.amountCents - coveredCents + Math.min(0, remainingCents);
+    const goalsCents = input.goalsFromIncomeCents ?? 0;
+    const leftCents = inc.amountCents - coveredCents - goalsCents + Math.min(0, remainingCents);
     const incDays = Math.max(1, diffDays(inc.date, input.untilDate) + 1);
-    incomeBefore = { ...inc, covered, coveredCents, leftCents, perDayCents: leftCents > 0 ? Math.floor(leftCents / incDays) : 0, daysLeft: incDays };
+    incomeBefore = { ...inc, covered, coveredCents, goalsCents, leftCents, perDayCents: leftCents > 0 ? Math.floor(leftCents / incDays) : 0, daysLeft: incDays };
   }
   const perDayCents = remainingCents > 0 ? Math.floor(remainingCents / daysLeft) : 0;
   const perWeekCents = remainingCents > 0 ? Math.min(remainingCents, perDayCents * 7) : 0;

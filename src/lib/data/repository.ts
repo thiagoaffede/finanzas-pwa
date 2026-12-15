@@ -772,10 +772,15 @@ export async function createGoal(db: Db, g: { name: string; targetCents: number;
   return row;
 }
 
+export async function getGoal(db: Db, id: string) {
+  const [row] = await db.select().from(s.goals).where(eq(s.goals.id, id));
+  return row ?? null;
+}
+
 export async function updateGoal(
   db: Db,
   id: string,
-  patch: { name?: string; targetCents?: number; targetDate?: ISODate | null; monthlyContributionCents?: number | null; archived?: boolean; currency?: "ARS" | "USD" },
+  patch: { name?: string; targetCents?: number; targetDate?: ISODate | null; monthlyContributionCents?: number | null; archived?: boolean; currency?: "ARS" | "USD"; monthMarks?: Record<string, "done" | "skip"> },
 ) {
   const [row] = await db.update(s.goals).set({ ...patch, updatedAt: new Date() }).where(eq(s.goals.id, id)).returning();
   return row ?? null;

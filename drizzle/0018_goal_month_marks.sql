@@ -1,0 +1,1 @@
+ALTER TABLE "goals" ADD COLUMN "month_marks" jsonb DEFAULT '{}'::jsonb NOT NULL;

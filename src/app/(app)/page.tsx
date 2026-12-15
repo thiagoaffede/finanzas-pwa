@@ -354,15 +354,17 @@ export default async function DashboardPage() {
                 />
                 <Stat
                   label="A objetivos"
-                  value={<RollingNumber cents={d.goalContributedCents + s.goalContributionsCents} />}
+                  value={<RollingNumber cents={d.goalContributedCents + d.goalPendingCents} />}
                   hint={
-                    d.goalContributedCents > 0
-                      ? s.goalContributionsCents > 0
-                        ? `${formatARS(d.goalContributedCents)} ya separados · faltan ${formatARS(s.goalContributionsCents)}`
-                        : "ya separado este mes"
-                      : s.goalContributionsCents > 0
-                        ? "por separar este mes"
-                        : undefined
+                    d.goalPendingCents > 0 && d.goalSource.from !== "hoy"
+                      ? `${d.goalContributedCents > 0 ? `${formatARS(d.goalContributedCents)} ya separados · ` : ""}${formatARS(d.goalPendingCents)} los separás del ${d.goalSource.from} del ${dateLabel(d.goalSource.date).slice(0, 5)}`
+                      : d.goalContributedCents > 0
+                        ? d.goalPendingCents > 0
+                          ? `${formatARS(d.goalContributedCents)} ya separados · faltan ${formatARS(d.goalPendingCents)}`
+                          : "ya separado este mes"
+                        : d.goalPendingCents > 0
+                          ? "por separar este mes"
+                          : undefined
                   }
                 />
                 <Stat
@@ -376,9 +378,13 @@ export default async function DashboardPage() {
           {d.basis === "saldo" && s.incomeBefore && d.nextIncome && (
             <p className="mt-4 rounded-xl border border-border px-3 py-2 text-xs text-ink-2">
               El {dateLabel(s.incomeBefore.date).slice(0, 5)} entra el {s.incomeBefore.label} (<span className="num">{formatARS(s.incomeBefore.amountCents)}</span>)
-              {s.incomeBefore.covered.length > 0 && (
+              {(s.incomeBefore.covered.length > 0 || s.incomeBefore.goalsCents > 0) && (
                 <>
-                  : pagás {s.incomeBefore.covered.map((o) => `${o.label} (${formatARS(o.amountCents)})`).join(", ")}
+                  :{" "}
+                  {[
+                    ...(s.incomeBefore.covered.length ? [`pagás ${s.incomeBefore.covered.map((o) => `${o.label} (${formatARS(o.amountCents)})`).join(", ")}`] : []),
+                    ...(s.incomeBefore.goalsCents > 0 ? [`separás ${formatARS(s.incomeBefore.goalsCents)} para objetivos`] : []),
+                  ].join(" y ")}
                 </>
               )}
               {s.incomeBefore.leftCents > 0 ? (
@@ -387,7 +393,16 @@ export default async function DashboardPage() {
                   <span className="num font-medium text-ink">{formatARS(s.incomeBefore.perDayCents)}</span> por día.
                 </>
               ) : (
-                <> y no te sobra nada hasta el {dateLabel(d.nextIncome.salary.date).slice(0, 5)}.</>
+                <>
+                  {" "}y no te sobra nada hasta el {dateLabel(d.nextIncome.salary.date).slice(0, 5)}
+                  {s.incomeBefore.leftCents < 0 && (
+                    <>
+                      {" "}(faltan <span className="num font-medium text-bad">{formatARS(-s.incomeBefore.leftCents)}</span>
+                      {s.incomeBefore.goalsCents > 0 && <>: en <Link href="/planificacion" className="text-accent underline-offset-2 hover:underline">Objetivos</Link> podés marcar el aporte de este mes como &quot;este mes no&quot;</>})
+                    </>
+                  )}
+                  .
+                </>
               )}
             </p>
           )}

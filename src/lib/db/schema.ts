@@ -557,6 +557,8 @@ export const homeProducts = pgTable(
     /** Último precio que pagaste (por unidad). */
     lastPaidCents: cents("last_paid_cents"),
     notes: text("notes"),
+    /** Lo que pediste en la lista ("Yerba 1 kg"), para buscar alternativas más baratas. */
+    wanted: text("wanted"),
     archived: boolean("archived").notNull().default(false),
     ...timestamps,
   },
@@ -597,6 +599,8 @@ export const homeLists = pgTable(
     budgetCents: cents("budget_cents"),
     /** Mudanza: objetivo de ahorro que la paga. */
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    /** Súper del mes: cómo elegir productos y dónde comprar cada rubro (ver lib/hogar/shop-plan). */
+    shopPlan: jsonb("shop_plan"),
     ...timestamps,
   },
   (t) => [uniqueIndex("home_lists_month_unique").on(t.kind, t.month)],

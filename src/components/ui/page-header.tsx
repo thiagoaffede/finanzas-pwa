@@ -42,7 +42,7 @@ export function LargeTitle({
     <h1
       ref={ref}
       className={cn(
-        "text-[32px] font-bold leading-tight tracking-tight text-ink lg:text-[26px] lg:font-semibold",
+        "font-brand text-[32px] font-bold leading-tight tracking-[-0.025em] text-ink lg:text-[28px]",
         className,
       )}
     >

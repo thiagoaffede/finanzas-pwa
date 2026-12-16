@@ -1,8 +1,10 @@
 <div align="center">
 
-# 💸 Mis Finanzas
+<img src="public/icons/icon.svg" width="96" height="96" alt="Ícono de Pila">
 
-**Tus finanzas personales, en pesos argentinos y con la inflación en cuenta.**
+# pila
+
+**Plata, facu y casa, en orden. Tus finanzas en pesos argentinos con la inflación en cuenta, más el estudio y el súper.**
 
 Cuánto podés gastar hoy, qué vence esta semana, cuánto te queda de cada presupuesto,
 qué cuotas pagás en los próximos meses, cuánto separar para ahorrar y si tu sueldo le gana a la inflación.

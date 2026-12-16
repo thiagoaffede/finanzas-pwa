@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Settings, Wallet } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
+import { PilaMark } from "@/components/brand/pila-mark";
 import { cn } from "@/lib/utils";
 import { useLargeTitle } from "@/lib/ui/large-title";
 import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
@@ -46,10 +47,10 @@ export function Sidebar() {
       <div className="glass flex h-full w-20 flex-col items-center gap-2 rounded-[28px] py-4">
         <Link
           href="/"
-          aria-label="Mis Finanzas"
-          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-paper shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]"
+          aria-label="Pila, inicio"
+          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]"
         >
-          <Wallet className="h-6 w-6" strokeWidth={1.6} />
+          <PilaMark className="h-14 w-14" />
         </Link>
         <nav className="flex flex-col items-center gap-1.5">
           {NAV_ITEMS.map((item) => (
@@ -77,7 +78,7 @@ export function Sidebar() {
   );
 }
 
-/** Encabezado: en la compu, "Mis Finanzas · Sección"; en el celu, una barra de app con la sección. */
+/** Encabezado: en la compu, "Pila · Sección"; en el celu, una barra de app con la sección. */
 export function AppHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const item = currentItem(pathname);
@@ -85,11 +86,11 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:static lg:pt-0">
       <div className="mx-3 mt-2 flex h-14 items-center gap-3 rounded-[22px] px-3 max-lg:glass-bar lg:mx-0 lg:mt-0 lg:h-16 lg:px-10">
-        <Link href="/" aria-label="Inicio" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-paper lg:hidden">
-          <Wallet className="h-[18px] w-[18px]" strokeWidth={1.7} />
+        <Link href="/" aria-label="Inicio" className="flex h-9 w-9 shrink-0 items-center justify-center lg:hidden">
+          <PilaMark className="h-9 w-9" />
         </Link>
         <p className="min-w-0 truncate text-[15px] tracking-tight text-ink-2">
-          <span className="hidden lg:inline">Mis Finanzas </span>
+          <span className="hidden font-brand font-bold tracking-[-0.02em] text-ink lg:inline">pila · </span>
           {/* En el celu, el título chiquito aparece recién cuando el grande se va debajo de la barra. */}
           <span
             className={cn(
@@ -97,7 +98,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
               large.title && !large.hidden && "translate-y-1.5 opacity-0",
             )}
           >
-            {large.title ?? (item?.short === "Inicio" ? "Tu día" : (item?.short ?? "Mis Finanzas"))}
+            {large.title ?? (item?.short === "Inicio" ? "Tu día" : (item?.short ?? "Pila"))}
           </span>
           <span className="hidden font-semibold text-ink lg:inline">{item?.label ?? ""}</span>
         </p>

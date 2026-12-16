@@ -30,6 +30,16 @@
   /** "Blanco" de los vidrios y rellenos translúcidos (en oscuro, un azul pizarra). */
   --color-glass: #ffffff;
 
+  /* Marca Pila: el cuadrado del ícono, el lima de firma (solo sobre oscuro) y su versión legible sobre claro. */
+  --color-brand-tile: #111a2c;
+  --color-lime: #b8f25c;
+  --color-lime-dot: #5f9a14;
+  /* Un color por área: Plata, Facu y Casa. */
+  --color-area-plata: #0f7b3e;
+  --color-area-facu: #6250d6;
+  --color-area-casa: #c2531f;
+
+  --font-brand: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-card: 1.5rem;
 
@@ -78,6 +88,8 @@
     --color-surface-muted: #1c2738;
     --color-border: #2a3649;
     --color-ink: #e6ecf5;
+    --color-brand-tile: #1f2b44;
+    --color-lime-dot: #b8f25c;
     --color-ink-2: #aab5c5;
     --color-ink-3: #77839a;
     --color-accent: #5c9df0;
@@ -116,6 +128,8 @@
       --color-surface-muted: #1c2738;
       --color-border: #2a3649;
       --color-ink: #e6ecf5;
+      --color-brand-tile: #1f2b44;
+      --color-lime-dot: #b8f25c;
       --color-ink-2: #aab5c5;
       --color-ink-3: #77839a;
       --color-accent: #5c9df0;

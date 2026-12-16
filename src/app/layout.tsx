@@ -1,18 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import { Wallet } from "lucide-react";
+import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/layout/sw-register";
 import { splashImages } from "@/lib/ui/splash";
+import { PilaMark, PilaWordmark } from "@/components/brand/pila-mark";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+/** Solo para la marca (el logo escrito y los títulos grandes). */
+const outfit = Outfit({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-outfit", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Mis Finanzas", template: "%s · Mis Finanzas" },
-  description: "Finanzas personales: cuánto puedo gastar, vencimientos, sueldo, alquiler y objetivos.",
-  applicationName: "Mis Finanzas",
-  appleWebApp: { capable: true, title: "Mis Finanzas", statusBarStyle: "default", startupImage: splashImages() },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  title: { default: "Pila", template: "%s · Pila" },
+  description: "Plata, facu y casa, en orden: cuánto podés gastar hoy, vencimientos, estudio y el súper.",
+  applicationName: "Pila",
+  appleWebApp: { capable: true, title: "Pila", statusBarStyle: "default", startupImage: splashImages() },
+  icons: {
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -31,17 +39,15 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="dark"||t==
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR" className={inter.variable} suppressHydrationWarning>
+    <html lang="es-AR" className={`${inter.variable} ${outfit.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="font-sans antialiased">
         {/* Al abrir la app instalada: el ícono en el medio, que se agranda y se desvanece (solo CSS). */}
         <div id="app-splash" aria-hidden>
-          <span className="flex h-[84px] w-[84px] items-center justify-center rounded-[24px] bg-ink text-paper shadow-[0_12px_30px_-10px_rgba(17,26,44,0.55)]">
-            <Wallet className="h-10 w-10" strokeWidth={1.7} />
-          </span>
-          <span className="mt-[18px] text-[19px] font-semibold tracking-tight text-ink">Mis Finanzas</span>
+          <PilaMark className="h-[84px] w-[84px] drop-shadow-[0_12px_18px_rgba(17,26,44,0.35)]" />
+          <PilaWordmark className="mt-[16px] text-[26px] text-ink" />
         </div>
         {children}
         <ServiceWorkerRegister />

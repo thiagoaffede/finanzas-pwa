@@ -15,7 +15,7 @@ export const SPLASH_SIZES = [
 export function splashImages() {
   return SPLASH_SIZES.flatMap(({ w, h, dpr }) =>
     (["light", "dark"] as const).map((t) => ({
-      url: `/splash?w=${w * dpr}&h=${h * dpr}&t=${t}`,
+      url: `/splash?w=${w * dpr}&h=${h * dpr}&t=${t}&v=pila`,
       media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait) and (prefers-color-scheme: ${t})`,
     })),
   );

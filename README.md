@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/icons/icon.svg" width="96" height="96" alt="Ícono de Pila">
+<img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/marca/pila-icono.png" width="96" height="96" alt="Ícono de Pila: tres barras apiladas" />
 
 # pila
 
@@ -8,6 +8,7 @@
 
 Cuánto podés gastar hoy, qué vence esta semana, cuánto te queda de cada presupuesto,
 qué cuotas pagás en los próximos meses, cuánto separar para ahorrar y si tu sueldo le gana a la inflación.
+También lleva la facu (materias, correlativas, horarios y ritmo hasta el examen) y la casa (el súper del mes con precios y la mudanza).
 Los índices (IPC, ICL) y las escalas de Comercio se actualizan solos desde las fuentes oficiales.
 Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 
@@ -18,7 +19,7 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-black?logo=vercel)
 ![PWA](https://img.shields.io/badge/PWA-instalable-5a0fc8?logo=pwa)
 
-<img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/tablero-compu.png" alt="Tablero en la compu" width="900" />
+<img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-tablero-compu.png" alt="Tablero «Tu día» en la compu" width="900" />
 
 </div>
 
@@ -27,20 +28,21 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 ## En el celu
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/inicio.png" alt="Inicio: cuánto podés gastar hoy" width="200" />
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/presupuesto.png" alt="Presupuesto por categoría" width="200" />
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/reporte.png" alt="Reporte mensual con inflación" width="200" />
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/planificacion.png" alt="Ahorro en pesos y dólares" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-inicio.png" alt="Inicio: cuánto podés gastar hoy" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-presupuesto.png" alt="Presupuesto y vencimientos" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-mi-plan.png" alt="Mi plan: cuánto separar el día de cobro" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-planificacion.png" alt="Objetivos y ahorro" width="200" />
 </p>
 
-<p align="center"><sub>Inicio · Presupuesto · Reporte mensual · Ahorro en dólares</sub></p>
+<p align="center"><sub>Tu día · Presupuesto · Mi plan · Objetivos y ahorro</sub></p>
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/mi-plan.png" alt="Mi plan: cuánto separar el día de cobro" width="200" />
-  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/estudio.png" alt="Estudio: ritmo hasta el examen" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-estudio.png" alt="Estudio: tareas y próximas fechas" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-reporte.png" alt="Reporte mensual con inflación" width="200" />
+  <img src="https://cdn.jsdelivr.net/gh/thiagoaffede/finanzas-pwa@main/docs/capturas/pila-mas.png" alt="Más: el resto de las secciones" width="200" />
 </p>
 
-<p align="center"><sub>Mi plan · Estudio</sub></p>
+<p align="center"><sub>Estudio · Reporte mensual · Más secciones</sub></p>
 
 ## Qué hace
 
@@ -97,6 +99,11 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - **Calendario de Moodle sin contraseña:** se pega el link privado de *Exportar calendario* (iCal) y se sincroniza todos los días. También se puede subir un `.ics`.
 - **Pomodoro** que suma minutos por curso, racha de días y gráfico de las últimas dos semanas.
 - **Planilla de errores** para rehacer a ciegas, y **gastos de facultad** (categoría *Facultad*).
+
+### 🛒 Hogar
+- **Súper del mes**: los productos de siempre se arman solos en la lista, con precios de la Coope, Vital y Carrefour Bahía.
+- **Elegir por mí**: elige productos (equilibrado, lo más barato o primeras marcas) y te dice dónde conviene comprar: todo en un súper, por rubro o lo más barato de cada uno.
+- **Mudanza**: lo que hay que comprar, lo que ya tenés y el presupuesto.
 
 ### 📈 Reporte mensual
 - Ingresos, gastos y ahorro del mes, comparados con el mes anterior en pesos y descontada la inflación.
@@ -208,7 +215,7 @@ Todas están documentadas, sin valores, en [`.env.example`](.env.example).
 
 Una sola vez, en [Google Cloud Console](https://console.cloud.google.com/) con tu cuenta de Google:
 
-1. Creá un proyecto (por ejemplo, "Mis Finanzas").
+1. Creá un proyecto (por ejemplo, "Pila").
 2. En **APIs y servicios → Biblioteca**, buscá **Google Drive API** y habilitala.
 3. En **Google Auth Platform** (pantalla de consentimiento OAuth): tipo **Externo**, nombre de la app y tu mail. En **Acceso a datos** agregá el permiso `.../auth/drive.file`.
 4. En **Público**, tocá **Publicar app** (pasarla a *En producción*). Si queda *En prueba*, Google corta el permiso a los 7 días. Con `drive.file` no hace falta verificación.
@@ -223,10 +230,10 @@ La app sólo ve los archivos que crea (carpeta *Finanzas - backups*), no el rest
 ```
 src/
 ├── app/(app)/          Pantallas: inicio, movimientos, presupuesto, planificación, mi plan,
-│                       estudio, reporte, sueldo y alquiler, calculadoras, backup, configuración
+│                       estudio, hogar, reporte, sueldo y alquiler, calculadoras, backup, configuración
 ├── app/api/            API REST (todas detrás del login), cron diario, export y backup
 ├── proxy.ts            Pide sesión en páginas y API
-├── components/         ui/ (base), forms/, charts/, dashboard/, layout/
+├── components/         ui/ (base), brand/ (logo de Pila), forms/, charts/, dashboard/, layout/
 └── lib/
     ├── finance/        Lógica pura y testeada: cuánto gastar, sueldo, alquiler, cuotas,
     │                   presupuesto, flujo de caja, reporte con inflación, mi plan (money-plan.ts)
@@ -240,7 +247,7 @@ src/
     └── xlsx.ts         Generador de Excel
 drizzle/                Migraciones SQL (se aplican en cada deploy)
 public/sw.js            Service worker
-docs/                   Reglas de negocio y capturas
+docs/                   Reglas de negocio, capturas y el ícono de la marca
 ```
 
 Decisiones de fondo:

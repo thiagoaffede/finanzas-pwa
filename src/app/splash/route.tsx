@@ -28,24 +28,17 @@ export function GET(req: Request) {
           background: dark ? "linear-gradient(160deg, #111a28 0%, #0d131d 55%, #0a0f17 100%)" : "linear-gradient(160deg, #eef2f6 0%, #e2e8ee 55%, #d8e0e8 100%)",
         }}
       >
-        <div
-          style={{
-            width: tile,
-            height: tile,
-            borderRadius: tile * 0.28,
-            background: dark ? "#e6ecf5" : "#111a2c",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: `0 ${12 * scale}px ${30 * scale}px -${10 * scale}px rgba(17,26,44,0.55)`,
-          }}
-        >
-          <svg width={tile * 0.5} height={tile * 0.5} viewBox="0 0 24 24" fill="none" stroke={dark ? "#0d131d" : "#ffffff"} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
-          </svg>
+        {/* El ícono de Pila: tres barras apiladas, la de arriba en lima. */}
+        <svg width={tile} height={tile} viewBox="0 0 100 100">
+          <rect width="100" height="100" rx="23" fill={dark ? "#1f2b44" : "#111a2c"} />
+          <rect x="19" y="62" width="62" height="15" rx="7.5" fill="#ffffff" fillOpacity="0.38" />
+          <rect x="26" y="43" width="50" height="15" rx="7.5" fill="#ffffff" fillOpacity="0.72" />
+          <rect x="22" y="24" width="42" height="15" rx="7.5" fill="#b8f25c" />
+        </svg>
+        <div style={{ marginTop: 16 * scale, display: "flex", alignItems: "center", gap: 5 * scale, fontSize: 26 * scale, fontWeight: 700, letterSpacing: -0.8 * scale, color: dark ? "#e6ecf5" : "#111a2c" }}>
+          pila
+          <div style={{ width: 6 * scale, height: 6 * scale, borderRadius: 999, background: dark ? "#b8f25c" : "#5f9a14" }} />
         </div>
-        <div style={{ marginTop: 18 * scale, fontSize: 19 * scale, fontWeight: 600, letterSpacing: -0.3 * scale, color: dark ? "#e6ecf5" : "#111a2c" }}>Mis Finanzas</div>
       </div>
     ),
     { width: w, height: h, headers: { "Cache-Control": "public, max-age=31536000, immutable" } },

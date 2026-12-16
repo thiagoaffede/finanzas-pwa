@@ -73,7 +73,7 @@ export function PushToggle({ canSave }: { canSave: boolean }) {
     const { sent, removed, errors = [] } = r.data;
     if (sent > 0)
       return setMsg({
-        text: `Enviado a ${sent} dispositivo${sent === 1 ? "" : "s"}. Si no te llega en unos segundos, revisá ${isIOS ? "Ajustes › Notificaciones › Finanzas" : "los permisos de notificaciones"}.`,
+        text: `Enviado a ${sent} dispositivo${sent === 1 ? "" : "s"}. Si no te llega en unos segundos, revisá ${isIOS ? "Ajustes › Notificaciones › Pila" : "los permisos de notificaciones"}.`,
         ok: true,
       });
     if (removed > 0) {

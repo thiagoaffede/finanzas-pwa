@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Wallet } from "lucide-react";
+import { PilaMark, PilaWordmark } from "@/components/brand/pila-mark";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,10 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-sm p-7">
       <div className="mb-6 flex flex-col items-center gap-2 text-center">
-        <span className="mb-1 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-paper shadow-[0_8px_20px_-8px_rgba(17,26,44,0.7)]">
-          <Wallet className="h-6 w-6" strokeWidth={1.6} />
-        </span>
-        <h1 className="text-xl font-semibold tracking-tight">Mis Finanzas</h1>
+        <PilaMark className="mb-1 h-14 w-14 drop-shadow-[0_8px_12px_rgba(17,26,44,0.3)]" />
+        <h1 className="text-[28px] leading-none">
+          <PilaWordmark />
+        </h1>
         <p className="text-xs text-ink-3">Ingresá tu contraseña para continuar.</p>
       </div>
       <form onSubmit={submit} className="space-y-4">

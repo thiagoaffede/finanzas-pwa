@@ -7,6 +7,10 @@ import type { Store, StorePrice } from "./types";
  *   pero su buscador encuentra un producto por código de barras.
  * - Vital: tienda online en VTEX (tiendaonline.vital.com.ar), una sola lista de precios para todo el país.
  * Ninguna está documentada: si cambian, las funciones devuelven error y la app usa el último precio guardado.
+ *
+ * Desde diciembre de 2026 Vital responde 401 a todas las búsquedas sin usuario (buscador, catálogo y GraphQL):
+ * cerró el catálogo público. Cuando pasa, se corta Vital por un rato (no se le pega producto por producto)
+ * y se avisa una sola vez; los precios de Vital que ya estaban guardados quedan.
  */
 
 const TIMEOUT = 15_000;
@@ -40,10 +44,29 @@ export function vtexThumb(url: string | null | undefined, size = 160): string | 
   return url.replace(/\/arquivos\/ids\/(\d+)(?:-\d+-\d+)?\//, `/arquivos/ids/$1-${size}-${size}/`).replace(/\?v=\d+$/, "");
 }
 
+/** El súper pide iniciar sesión para ver precios (401/403): no tiene sentido reintentar producto por producto. */
+export class StoreLockedError extends Error {
+  readonly store: Store;
+  constructor(store: Store, message: string) {
+    super(message);
+    this.store = store;
+    this.name = "StoreLockedError";
+  }
+}
+
 async function getJson(url: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(url, { ...init, headers: { ...HEADERS, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(TIMEOUT), cache: "no-store" });
+  if (res.status === 401 || res.status === 403) throw new HttpAuthError(new URL(url).host, res.status);
   if (!res.ok) throw new Error(`${new URL(url).host} respondió ${res.status}`);
   return res.json();
+}
+
+class HttpAuthError extends Error {
+  readonly status: number;
+  constructor(host: string, status: number) {
+    super(`${host} respondió ${status}`);
+    this.status = status;
+  }
 }
 
 // ─── La Coope en Casa ───────────────────────────────────────────────────────
@@ -169,9 +192,29 @@ function vitalHit(p: VtexProduct): StoreHit | null {
   };
 }
 
+export const VITAL_LOCKED_MESSAGE = "Vital ahora pide iniciar sesión para ver precios; quedan los últimos que había guardados";
+/** Cuánto se deja de consultar a Vital después de un 401, para no pegarle con cada producto. */
+const VITAL_LOCK_MS = 6 * 60 * 60 * 1000;
+let vitalLockedUntil = 0;
+
+/** Para las pruebas. */
+export function resetVitalLock() {
+  vitalLockedUntil = 0;
+}
+
 /** Busca por nombre o por código de barras. */
 export async function vitalSearch(term: string, limit = 12): Promise<StoreHit[]> {
-  const raw = (await getJson(`${VITAL}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
+  if (Date.now() < vitalLockedUntil) throw new StoreLockedError("vital", VITAL_LOCKED_MESSAGE);
+  let raw: { products?: VtexProduct[] };
+  try {
+    raw = (await getJson(`${VITAL}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
+  } catch (e) {
+    if (e instanceof HttpAuthError) {
+      vitalLockedUntil = Date.now() + VITAL_LOCK_MS;
+      throw new StoreLockedError("vital", VITAL_LOCKED_MESSAGE);
+    }
+    throw e;
+  }
   return (raw.products ?? []).map(vitalHit).filter((h): h is StoreHit => h != null);
 }
 

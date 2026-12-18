@@ -2,7 +2,7 @@ import type { Db } from "@/lib/data/db-type";
 import type { ISODate } from "@/types/finance";
 import { linkedProducts, replaceStoreCatalog, savePrice, updateProduct } from "@/lib/data/home";
 import { getSettings, saveSettings } from "@/lib/data/repository";
-import { carrefourImageByEan, coopeByEan, coopePrice, hitToPrice, vitalByEan, vitalPrice } from "./stores";
+import { carrefourImageByEan, coopeByEan, coopePrice, hitToPrice, StoreLockedError, vitalByEan, vitalPrice } from "./stores";
 import { CARREFOUR_BAHIA, SEPA_PACKAGE, extractSepaStore, latestResource } from "./sepa";
 import type { HomeProduct } from "./types";
 
@@ -53,7 +53,8 @@ export async function refreshProduct(db: Db, p: HomeProduct, today: ISODate): Pr
       out.vital = true;
     }
   } catch (e) {
-    errors.push(`Vital (${p.name}): ${msg(e)}`);
+    // Si Vital cerró el acceso, un solo aviso general (sin el producto) para que no se repita por cada uno.
+    errors.push(e instanceof StoreLockedError ? `Vital: ${e.message}` : `Vital (${p.name}): ${msg(e)}`);
   }
   // Foto: la de Vital (viene chica), si no la de la Coope, si no la de Carrefour por código de barras.
   // Se queda la que ya tenía mientras siga en alguno de los súper.
@@ -102,7 +103,7 @@ export async function refreshHomePrices(db: Db, today: ISODate, opts: { sepa?: b
     for (const r of results) {
       if (r.coope) coope++;
       if (r.vital) vital++;
-      errors.push(...r.errors);
+      for (const err of r.errors) if (!errors.includes(err)) errors.push(err);
     }
   }
   let carrefourDate = prev?.carrefourDate ?? null;

@@ -8,7 +8,7 @@ export interface SearchOption {
   brand: string | null;
   ean: string | null;
   hits: Partial<Record<Store, StoreHit>>;
-  /** Foto: la de Vital o Carrefour (vienen chicas), si no la de la Coope. */
+  /** Foto: la de ChangoMás o Carrefour (vienen chicas), si no la de la Coope. */
   imageUrl: string | null;
   /** El precio más bajo entre los súper que lo tienen (promo incluida). */
   bestCents: number | null;
@@ -17,7 +17,7 @@ export interface SearchOption {
 
 const effective = (h: StoreHit) => h.promoCents ?? h.priceCents;
 
-/** Carrefour (SEPA) manda los nombres en mayúsculas y la Coope a veces en minúsculas: "YERBA PLAYADITO 1 KG" → "Yerba playadito 1 kg". */
+/** SEPA (Carrefour, ChangoMás) manda los nombres en mayúsculas y la Coope a veces en minúsculas: "YERBA PLAYADITO 1 KG" → "Yerba playadito 1 kg". */
 export function tidyName(name: string): string {
   const t = name.trim().replace(/\s+/g, " ");
   const low = t === t.toUpperCase() ? t.toLowerCase() : t;
@@ -25,7 +25,7 @@ export function tidyName(name: string): string {
 }
 
 /**
- * Junta los resultados de los tres súper. Vital y Carrefour traen código de barras, así que se agrupan por ese
+ * Junta los resultados de los tres súper. ChangoMás y Carrefour traen código de barras, así que se agrupan por ese
  * código; la Coope no lo trae en la búsqueda y va aparte (al elegirla, los otros se vinculan solos después).
  * Primero los que están en más de un súper; después, intercalados, los que están en uno solo.
  */

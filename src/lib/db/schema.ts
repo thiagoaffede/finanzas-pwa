@@ -546,7 +546,7 @@ export const homeProducts = pgTable(
     ean: text("ean"),
     /** Código interno de La Coope en Casa. */
     coopeCode: text("coope_code"),
-    /** Id del producto en la tienda online de Vital. */
+    /** Vital (ya no se usa: Vital cerró su tienda al público en dic. 2026). Se deja la columna para no perder datos. */
     vitalSku: text("vital_sku"),
     /** Unidades por bulto en Vital (lo informa la tienda). */
     vitalPackUnits: integer("vital_pack_units"),
@@ -573,7 +573,7 @@ export const homePrices = pgTable(
     productId: uuid("product_id")
       .notNull()
       .references(() => homeProducts.id, { onDelete: "cascade" }),
-    /** coope · vital · carrefour · pagado */
+    /** coope · mas · carrefour · pagado (los "vital" viejos quedan guardados pero no se muestran) */
     store: text("store").notNull(),
     date: date("date").notNull(),
     priceCents: cents("price_cents").notNull(),

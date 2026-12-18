@@ -127,7 +127,6 @@ export async function applyPicks(db: Db, listId: string, picks: { itemId: string
     let productId = c.kind === "mine" && c.productId && byId.has(c.productId) ? c.productId : c.ean ? byEan.get(c.ean)?.id ?? null : null;
     let name = productId ? byId.get(productId)!.name : candidateName(c).slice(0, 120);
     if (!productId) {
-      const vital = c.hits.vital;
       const p = await createProduct(db, {
         name,
         area: old?.area ?? itemArea({ name: row.name }),
@@ -135,20 +134,16 @@ export async function applyPicks(db: Db, listId: string, picks: { itemId: string
         monthly: true,
         ean: c.ean,
         coopeCode: c.hits.coope?.code ?? null,
-        vitalSku: vital?.code ?? null,
-        vitalPackUnits: vital?.packUnits ?? null,
         imageUrl: c.imageUrl,
         wanted,
       });
       productId = p.id;
       name = p.name;
       created.push(p.id);
-      // Precios de lo que ya trajo la búsqueda (Carrefour sale del catálogo SEPA por código de barras).
-      for (const st of ["coope", "vital"] as const) {
-        const h = c.hits[st];
-        const price = h && hitToPrice(h, today);
-        if (price) await savePrice(db, p.id, price);
-      }
+      // Precio de la Coope que ya trajo la búsqueda (ChangoMás y Carrefour salen del catálogo SEPA por código de barras).
+      const h = c.hits.coope;
+      const price = h && hitToPrice(h, today);
+      if (price) await savePrice(db, p.id, price);
     } else if (!byId.get(productId)!.wanted) {
       await updateProduct(db, productId, { wanted, monthly: true });
     }

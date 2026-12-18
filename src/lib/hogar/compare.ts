@@ -3,17 +3,6 @@ import { STORES, type HomeListItem, type HomeProduct, type Store, type StorePric
 /** Precio que pagarías hoy por unidad: el de la promo si hay, si no el normal. */
 export const unitPrice = (p: StorePrice) => p.promoCents ?? p.priceCents;
 
-/**
- * Cuántas unidades te llevás en ese súper: en Vital, si lo comprás por bulto,
- * se redondea para arriba al bulto entero.
- */
-export function storeQty(product: Pick<HomeProduct, "vitalByPack" | "vitalPackUnits">, store: Store, qty: number): number {
-  if (store === "vital" && product.vitalByPack && product.vitalPackUnits && product.vitalPackUnits > 1) {
-    return Math.max(1, Math.ceil(qty / product.vitalPackUnits)) * product.vitalPackUnits;
-  }
-  return qty;
-}
-
 export interface LineCost {
   store: Store;
   units: number;
@@ -25,14 +14,10 @@ export interface LineCost {
 export function lineCost(product: HomeProduct, store: Store, qty: number): LineCost | null {
   const p = product.prices[store];
   if (!p) return null;
-  const units = storeQty(product, store, qty);
-  return { store, units, cents: Math.round(unitPrice(p) * units), promo: p.promoCents != null };
+  return { store, units: qty, cents: Math.round(unitPrice(p) * qty), promo: p.promoCents != null };
 }
 
-/**
- * El súper más barato para un renglón: el que te cobra menos por lo que necesitás. En Vital por bulto
- * cuenta el bulto entero (aunque te lleves de más), porque es lo que pagás ese mes.
- */
+/** El súper más barato para un renglón: el que te cobra menos por lo que necesitás. */
 export function cheapest(product: HomeProduct, qty: number): LineCost | null {
   let best: LineCost | null = null;
   for (const store of STORES) {

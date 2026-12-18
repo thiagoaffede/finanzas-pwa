@@ -27,11 +27,8 @@ async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; mont
     area: guessArea(opt.name),
     usualQty: o.usualQty ?? 1,
     monthly: o.monthly ?? false,
-    vitalByPack: false,
     ean: opt.ean,
     coopeCode: opt.hits.coope?.code ?? null,
-    vitalSku: opt.hits.vital?.code ?? null,
-    vitalPackUnits: opt.hits.vital?.packUnits ?? null,
     imageUrl: opt.imageUrl,
     wanted: o.wanted ?? null,
     addToMonth: o.addToMonth,
@@ -39,7 +36,7 @@ async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; mont
 }
 
 /**
- * Buscador de productos: mientras escribís muestra tus productos y lo que hay en la Coope, Vital y Carrefour
+ * Buscador de productos: mientras escribís muestra tus productos y lo que hay en la Coope, ChangoMás y Carrefour
  * Bahía con precio y foto. Se usa en el alta rápida (desplegable) y para elegir el producto de un renglón (en línea).
  */
 function ProductSearch({
@@ -341,7 +338,7 @@ function StoreRow({ opt }: { opt: SearchOption }) {
             .map((s) => {
               const h = opt.hits[s]!;
               const c = h.promoCents ?? h.priceCents;
-              return `${STORE_LABEL[s]} ${c != null ? money(c) : "s/p"}${h.packUnits ? ` c/u (bulto x${h.packUnits})` : ""}`;
+              return `${STORE_LABEL[s]} ${c != null ? money(c) : "s/p"}`;
             })
             .join(" · ")}
         </span>

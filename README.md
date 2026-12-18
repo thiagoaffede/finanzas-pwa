@@ -101,7 +101,7 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - **Planilla de errores** para rehacer a ciegas, y **gastos de facultad** (categoría *Facultad*).
 
 ### 🛒 Hogar
-- **Súper del mes**: los productos de siempre se arman solos en la lista, con precios de la Coope, Vital y Carrefour Bahía.
+- **Súper del mes**: los productos de siempre se arman solos en la lista, con precios de la Coope, ChangoMás y Carrefour Bahía.
 - **Elegir por mí**: elige productos (equilibrado, lo más barato o primeras marcas) y te dice dónde conviene comprar: todo en un súper, por rubro o lo más barato de cada uno.
 - **Mudanza**: lo que hay que comprar, lo que ya tenés y el presupuesto.
 

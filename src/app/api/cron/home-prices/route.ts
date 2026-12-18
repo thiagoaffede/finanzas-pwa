@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Tarea diaria de la sección Hogar: precios de la Coope y Vital de tus productos, y Carrefour Bahía Blanca
+ * Tarea diaria de la sección Hogar: precios de la Coope de tus productos, y Carrefour y ChangoMás Bahía Blanca
  * desde la base oficial SEPA (que se publica a la tarde). Lo llama el cron de Vercel con `Authorization: Bearer $CRON_SECRET`.
  */
 export async function GET(req: Request) {

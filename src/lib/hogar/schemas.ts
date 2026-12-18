@@ -16,9 +16,6 @@ const productFields = {
   monthly: z.boolean(),
   ean: text(14).regex(/^\d{0,14}$/, "Código de barras: solo números").nullish(),
   coopeCode: code.nullish(),
-  vitalSku: code.nullish(),
-  vitalPackUnits: z.number().int().min(1).max(1000).nullish(),
-  vitalByPack: z.boolean(),
   imageUrl: text(500)
     .refine((v) => !v || /^https:\/\//i.test(v), "Foto: link https")
     .nullish(),
@@ -30,7 +27,6 @@ export const productInput = z.object({
   area: productFields.area.default("alimentos"),
   usualQty: productFields.usualQty.default(1),
   monthly: productFields.monthly.default(false),
-  vitalByPack: productFields.vitalByPack.default(false),
   /** Al crearlo, sumarlo a la lista de este mes. */
   addToMonth: z.boolean().optional(),
 });

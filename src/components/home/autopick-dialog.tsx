@@ -153,7 +153,7 @@ export function AutopickDialog({
         {running && (
           <p className="flex items-center gap-2 px-1 text-sm text-ink-2">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Buscando en la Coope, Vital y Carrefour… {done} de {targets.length}
+            Buscando en la Coope, ChangoMás y Carrefour… {done} de {targets.length}
           </p>
         )}
 

@@ -22,7 +22,7 @@ const empty = (month: string): HomeData => ({
   moving: { id: "demo-mudanza", kind: "mudanza", month: null, name: "Mudanza", budgetCents: null, goalId: null, items: [] },
   owned: [],
   goal: null,
-  carrefour: { date: null, count: 0 },
+  sepa: { carrefour: { date: null, count: 0 }, mas: { date: null, count: 0 } },
 });
 
 export default async function HogarPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
@@ -47,12 +47,12 @@ export default async function HogarPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <PageHeader title="Hogar" description="Compras del mes, la mudanza y los precios de la Coope, Vital y Carrefour Bahía." />
+      <PageHeader title="Hogar" description="Compras del mes, la mudanza y los precios de la Coope, ChangoMás y Carrefour Bahía." />
       {!canSave && <DemoNotice />}
       <HomeTabs current={tab} counts={{ mes: monthOpen, mudanza: movingOpen, productos: data.products.length, tengo: data.owned.length }} />
       {tab === "mes" && <MonthList list={data.month} products={data.products} accounts={accounts} today={today} canSave={canSave} spentCents={spent} />}
       {tab === "mudanza" && <MovingList list={data.moving} goal={data.goal} owned={data.owned} accounts={accounts} today={today} canSave={canSave} />}
-      {tab === "productos" && <Catalog products={data.products} sync={sync} carrefour={data.carrefour} canSave={canSave} />}
+      {tab === "productos" && <Catalog products={data.products} sync={sync} sepa={data.sepa} canSave={canSave} />}
       {tab === "tengo" && <OwnedList owned={data.owned} canSave={canSave} />}
     </div>
   );

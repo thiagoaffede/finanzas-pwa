@@ -2,10 +2,13 @@ import type { ISODate } from "@/types/finance";
 import type { Store, StorePrice } from "./types";
 
 /**
- * Lectura de precios de las tiendas online.
+/**
+ * Lectura de precios y fotos de las tiendas online.
  * - La Coope en Casa: API propia, pública y sin usuario (api.lacoopeencasa.coop). No trae código de barras,
  *   pero su buscador encuentra un producto por código de barras.
- * - Vital: tienda online en VTEX (tiendaonline.vital.com.ar), una sola lista de precios para todo el país.
+ * - Carrefour y ChangoMás: el precio de la sucursal de Bahía sale de SEPA (ver sepa.ts), que no trae fotos;
+ *   las fotos salen de sus tiendas online (VTEX), por código de barras.
+ * - Vital se sacó en dic. 2026: cerró su tienda online al público (todo responde 401 sin usuario).
  * Ninguna está documentada: si cambian, las funciones devuelven error y la app usa el último precio guardado.
  */
 
@@ -20,7 +23,7 @@ const toCents = (v: unknown): number | null => {
 /** Resultado de buscar en un súper, para vincular un producto. */
 export interface StoreHit {
   store: Store;
-  /** Código del súper (Coope: código interno; Vital: id del producto). */
+  /** Código del súper (Coope: código interno; Carrefour y ChangoMás: código de barras). */
   code: string;
   name: string;
   brand: string | null;
@@ -28,13 +31,11 @@ export interface StoreHit {
   priceCents: number | null;
   promoCents: number | null;
   promoLabel: string | null;
-  /** Vital: unidades por bulto. */
-  packUnits: number | null;
   /** Foto del producto en el súper. */
   imageUrl?: string | null;
 }
 
-/** Las fotos de VTEX (Vital, Carrefour) se pueden pedir chicas: /arquivos/ids/123/x.jpg → /arquivos/ids/123-160-160/x.jpg */
+/** Las fotos de VTEX (Carrefour, ChangoMás) se pueden pedir chicas: /arquivos/ids/123/x.jpg → /arquivos/ids/123-160-160/x.jpg */
 export function vtexThumb(url: string | null | undefined, size = 160): string | null {
   if (!url || !/^https:\/\//i.test(url)) return null;
   return url.replace(/\/arquivos\/ids\/(\d+)(?:-\d+-\d+)?\//, `/arquivos/ids/$1-${size}-${size}/`).replace(/\?v=\d+$/, "");
@@ -82,7 +83,6 @@ function coopeHit(a: CoopeArticle): StoreHit {
     priceCents: regular,
     promoCents: promo ? price : null,
     promoLabel: promo && a.vigencia_promo ? `hasta ${a.vigencia_promo.slice(8, 10)}/${a.vigencia_promo.slice(5, 7)}` : promo ? "promo" : null,
-    packUnits: null,
     imageUrl: a.imagen && /^https:\/\//i.test(a.imagen) ? a.imagen : null,
   };
 }
@@ -120,94 +120,52 @@ export async function coopePrice(code: string): Promise<StoreHit | null> {
   return coopeHit({ ...(d as CoopeArticle), cod_interno: code });
 }
 
-// ─── Vital (VTEX) ───────────────────────────────────────────────────────────
-const VITAL = "https://tiendaonline.vital.com.ar/api/io/_v/api/intelligent-search/product_search/";
-
-interface VtexProduct {
-  productId: string;
-  productName: string;
-  brand?: string;
-  items: {
-    itemId: string;
-    ean?: string;
-    unitMultiplier?: number;
-    images?: { imageUrl?: string }[];
-    sellers: { commertialOffer: { Price: number; ListPrice: number; PriceWithoutDiscount?: number; AvailableQuantity?: number } }[];
-  }[];
-  specificationGroups?: { specifications?: { name: string; values: string[] }[] }[];
-}
-
-function packUnits(p: VtexProduct): number | null {
-  for (const g of p.specificationGroups ?? [])
-    for (const s of g.specifications ?? [])
-      if (s.name === "UxB") {
-        const n = Number(/(\d+)/.exec(s.values[0] ?? "")?.[1]);
-        if (n > 0) return n;
-      }
-  const m = p.items[0]?.unitMultiplier;
-  return m && m > 1 ? m : null;
-}
-
-function vitalHit(p: VtexProduct): StoreHit | null {
-  const item = p.items[0];
-  const offer = item?.sellers[0]?.commertialOffer;
-  if (!item || !offer) return null;
-  const price = toCents(offer.Price);
-  const regular = toCents(offer.PriceWithoutDiscount) ?? toCents(offer.ListPrice) ?? price;
-  const promo = price != null && regular != null && price < regular;
-  return {
-    store: "vital",
-    code: item.itemId,
-    name: p.productName.replace(/\s+/g, " ").trim(),
-    brand: p.brand ?? null,
-    ean: item.ean || null,
-    priceCents: regular,
-    promoCents: promo ? price : null,
-    promoLabel: promo ? "promo" : null,
-    packUnits: packUnits(p),
-    imageUrl: vtexThumb(item.images?.[0]?.imageUrl),
-  };
-}
-
-/** Busca por nombre o por código de barras. */
-export async function vitalSearch(term: string, limit = 12): Promise<StoreHit[]> {
-  const raw = (await getJson(`${VITAL}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
-  return (raw.products ?? []).map(vitalHit).filter((h): h is StoreHit => h != null);
-}
-
-export async function vitalByEan(ean: string): Promise<StoreHit | null> {
-  return (await vitalSearch(ean, 5)).find((h) => h.ean === ean) ?? null;
-}
-
-/** Precio de hoy de un producto de Vital: por código de barras, o por nombre buscando su id. */
-export async function vitalPrice(sku: string, ean: string | null, name: string): Promise<StoreHit | null> {
-  if (ean) {
-    const hit = await vitalByEan(ean);
-    if (hit) return hit;
-  }
-  return (await vitalSearch(name, 20)).find((h) => h.code === sku) ?? null;
-}
-
 export function hitToPrice(h: StoreHit, date: ISODate): StorePrice | null {
   return h.priceCents == null ? null : { store: h.store, date, priceCents: h.priceCents, promoCents: h.promoCents, promoLabel: h.promoLabel };
 }
 
-// ─── Carrefour (solo fotos) ─────────────────────────────────────────────────
-// El precio de Carrefour Bahía sale de SEPA, que no trae fotos; la tienda online sí (con precio nacional, que no se usa).
-const CARREFOUR = "https://www.carrefour.com.ar/api/io/_v/api/intelligent-search/product_search/";
+// ─── Fotos de las tiendas online (VTEX) ─────────────────────────────────────
+interface VtexProduct {
+  items: { ean?: string; images?: { imageUrl?: string }[] }[];
+}
 
-/** Fotos de Carrefour para una búsqueda, por código de barras. */
-export async function carrefourImages(term: string, limit = 24): Promise<Map<string, string>> {
-  const raw = (await getJson(`${CARREFOUR}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
+const VTEX_SEARCH: Record<"carrefour" | "mas", string> = {
+  carrefour: "https://www.carrefour.com.ar/api/io/_v/api/intelligent-search/product_search/",
+  mas: "https://www.masonline.com.ar/api/io/_v/api/intelligent-search/product_search/",
+};
+
+/** Dígito verificador de un EAN-13 a partir de sus 12 primeros dígitos. */
+export function ean13CheckDigit(first12: string): number {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 ? 3 : 1);
+  return (10 - (sum % 10)) % 10;
+}
+
+/**
+ * Más Online a veces tiene otro código de barras en la tienda que en la sucursal, pero el nombre de la foto
+ * trae el de la sucursal sin el dígito verificador: ".../Mayonesa-Hellmanns-475-G-0779400000607-1.jpg" → 7794000006072.
+ */
+export function eanFromImageName(url: string): string | null {
+  const m = /-0(\d{12})-\d+\.(?:jpe?g|png|webp)$/i.exec(url.split("?")[0]);
+  return m ? m[1] + ean13CheckDigit(m[1]) : null;
+}
+
+/** Fotos de una tienda online para una búsqueda, por código de barras. */
+export async function storeImages(store: "carrefour" | "mas", term: string, limit = 24): Promise<Map<string, string>> {
+  const raw = (await getJson(`${VTEX_SEARCH[store]}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
   const out = new Map<string, string>();
   for (const p of raw.products ?? []) {
-    const it = p.items[0];
-    const url = vtexThumb(it?.images?.[0]?.imageUrl);
-    if (it?.ean && url) out.set(it.ean, url);
+    const it = p.items?.[0];
+    const full = it?.images?.[0]?.imageUrl;
+    const url = vtexThumb(full);
+    if (!url) continue;
+    if (it?.ean && !out.has(it.ean)) out.set(it.ean, url);
+    const fromName = full ? eanFromImageName(full) : null;
+    if (fromName && !out.has(fromName)) out.set(fromName, url);
   }
   return out;
 }
 
-export async function carrefourImageByEan(ean: string): Promise<string | null> {
-  return (await carrefourImages(ean, 3)).get(ean) ?? null;
+export async function storeImageByEan(store: "carrefour" | "mas", ean: string): Promise<string | null> {
+  return (await storeImages(store, ean, 3)).get(ean) ?? null;
 }

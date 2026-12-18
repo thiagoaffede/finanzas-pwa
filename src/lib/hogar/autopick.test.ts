@@ -4,9 +4,9 @@ import { groupHits } from "./search";
 import type { StoreHit } from "./stores";
 import type { HomeProduct } from "./types";
 
-const hit = (p: Partial<StoreHit> & Pick<StoreHit, "store" | "code" | "name">): StoreHit => ({ brand: null, ean: null, priceCents: 100000, promoCents: null, promoLabel: null, packUnits: null, ...p });
+const hit = (p: Partial<StoreHit> & Pick<StoreHit, "store" | "code" | "name">): StoreHit => ({ brand: null, ean: null, priceCents: 100000, promoCents: null, promoLabel: null, ...p });
 const cands = (hits: StoreHit[], term: string) =>
-  groupHits({ coope: hits.filter((h) => h.store === "coope"), vital: hits.filter((h) => h.store === "vital"), carrefour: hits.filter((h) => h.store === "carrefour") }, term, 50)
+  groupHits({ coope: hits.filter((h) => h.store === "coope"), mas: hits.filter((h) => h.store === "mas"), carrefour: hits.filter((h) => h.store === "carrefour") }, term, 50)
     .map(fromOption)
     .filter((c) => c != null);
 
@@ -49,10 +49,10 @@ describe("marcas", () => {
 describe("pickFor", () => {
   const yerbas = [
     hit({ store: "coope", code: "1", name: "Yerba mate cooperativa 1000grs", priceCents: 309000 }),
-    hit({ store: "vital", code: "2", name: "Yerba Amanda tradicional 1 kg", ean: "77", priceCents: 329900 }),
-    hit({ store: "vital", code: "3", name: "Yerba Desconocida 1 kg", ean: "78", priceCents: 280000 }),
-    hit({ store: "vital", code: "4", name: "Yerba Amanda tradicional 500 g", ean: "79", priceCents: 150000 }),
-    hit({ store: "vital", code: "5", name: "Mate cocido Amanda x25", ean: "80", priceCents: 90000 }),
+    hit({ store: "mas", code: "2", name: "Yerba Amanda tradicional 1 kg", ean: "77", priceCents: 329900 }),
+    hit({ store: "mas", code: "3", name: "Yerba Desconocida 1 kg", ean: "78", priceCents: 280000 }),
+    hit({ store: "mas", code: "4", name: "Yerba Amanda tradicional 500 g", ean: "79", priceCents: 150000 }),
+    hit({ store: "mas", code: "5", name: "Mate cocido Amanda x25", ean: "80", priceCents: 90000 }),
   ];
 
   it("equilibrado: marca conocida al mejor precio, del tamaño pedido", () => {
@@ -68,19 +68,19 @@ describe("pickFor", () => {
     expect(pickFor("Yerba 1 kg", cands(yerbas, "yerba"), "equilibrado", "coope").pick?.name).toBe("Yerba mate cooperativa 1000grs");
   });
   it("compara por kilo cuando no pediste tamaño", () => {
-    const r = pickFor("Yerba", cands(yerbas.slice(1, 4).concat(hit({ store: "vital", code: "6", name: "Yerba Amanda 2 kg", ean: "81", priceCents: 600000 })), "yerba"), "equilibrado");
+    const r = pickFor("Yerba", cands(yerbas.slice(1, 4).concat(hit({ store: "mas", code: "6", name: "Yerba Amanda 2 kg", ean: "81", priceCents: 600000 })), "yerba"), "equilibrado");
     expect(r.pick?.name).toBe("Yerba Amanda 2 kg");
     expect(r.pick?.perLabel).toBe("$3.000 el kg");
   });
   it("mantiene lo que ya comprás salvo que otro salga mucho menos", () => {
     const mine: HomeProduct = {
-      id: "p1", name: "Yerba Playadito 1 kg", area: "alimentos", usualQty: 1, monthly: true, ean: "90", coopeCode: null, vitalSku: null,
-      vitalPackUnits: null, vitalByPack: false, imageUrl: null, lastPaidCents: 340000, notes: null, wanted: "Yerba 1 kg",
-      prices: { vital: { store: "vital", date: "2026-12-15", priceCents: 340000, promoCents: null, promoLabel: null } },
+      id: "p1", name: "Yerba Playadito 1 kg", area: "alimentos", usualQty: 1, monthly: true, ean: "90", coopeCode: null,
+      imageUrl: null, lastPaidCents: 340000, notes: null, wanted: "Yerba 1 kg",
+      prices: { mas: { store: "mas", date: "2026-12-15", priceCents: 340000, promoCents: null, promoLabel: null } },
     };
     const list = [fromProduct(mine)!, ...cands(yerbas, "yerba")];
     expect(pickFor("Yerba 1 kg", list, "equilibrado").pick?.kind).toBe("mine");
-    const cheap = cands([hit({ store: "vital", code: "9", name: "Yerba Rosamonte 1 kg", ean: "91", priceCents: 250000 })], "yerba");
+    const cheap = cands([hit({ store: "mas", code: "9", name: "Yerba Rosamonte 1 kg", ean: "91", priceCents: 250000 })], "yerba");
     expect(cheaperThan(fromProduct(mine)!, "Yerba 1 kg", cheap, "equilibrado")?.name).toBe("Yerba Rosamonte 1 kg");
     expect(cheaperThan(fromProduct(mine)!, "Yerba 1 kg", cands(yerbas.slice(1, 2), "yerba"), "equilibrado")).toBeNull();
   });

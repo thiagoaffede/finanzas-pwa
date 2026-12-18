@@ -52,12 +52,12 @@ describe("hogar (PGlite)", () => {
     const [yerba] = (await home.listProducts(db)).filter((p) => p.ean);
     await home.savePrice(db, yerba.id, { store: "coope", date: "2027-01-05", priceCents: 529000, promoCents: null, promoLabel: null });
     await home.savePrice(db, yerba.id, { store: "coope", date: "2027-01-06", priceCents: 529000, promoCents: 459000, promoLabel: "hasta 10/01" });
-    await home.savePrice(db, yerba.id, { store: "vital", date: "2027-01-06", priceCents: 412900, promoCents: null, promoLabel: null });
+    await home.savePrice(db, yerba.id, { store: "mas", date: "2027-01-06", priceCents: 412900, promoCents: null, promoLabel: null });
     const rows: SepaRow[] = [{ ean: "7793704000928", name: "YERBA PLAYADITO", brand: "PLAYADITO", priceCents: 520000, promoCents: null, promoLabel: null }];
     expect(await home.replaceStoreCatalog(db, "carrefour", "2027-01-05", rows)).toBe(1);
     const p = (await home.listProducts(db)).find((x) => x.id === yerba.id)!;
     expect(p.prices.coope).toMatchObject({ date: "2027-01-06", promoCents: 459000 });
-    expect(p.prices.vital?.priceCents).toBe(412900);
+    expect(p.prices.mas?.priceCents).toBe(412900);
     expect(p.prices.carrefour).toMatchObject({ date: "2027-01-05", priceCents: 520000 });
     expect((await home.searchStoreCatalog(db, "carrefour", "yerba playadito")).length).toBe(1);
     expect((await home.searchStoreCatalog(db, "carrefour", "7793704000928")).length).toBe(1);

@@ -36,13 +36,16 @@ export const ROOM_LABEL: Record<Room, string> = {
 };
 
 /** Súper de los que se leen precios. */
-export const STORES = ["coope", "vital", "carrefour"] as const;
+export const STORES = ["coope", "mas", "carrefour"] as const;
 export type Store = (typeof STORES)[number];
-export const STORE_LABEL: Record<Store, string> = { coope: "La Coope", vital: "Vital", carrefour: "Carrefour" };
+export const STORE_LABEL: Record<Store, string> = { coope: "La Coope", mas: "ChangoMás", carrefour: "Carrefour" };
+/** Súper cuyos precios salen de la base oficial SEPA (catálogo de la sucursal de Bahía, un día de atraso). */
+export const SEPA_STORES = ["mas", "carrefour"] as const satisfies readonly Store[];
+export type SepaStore = (typeof SEPA_STORES)[number];
 /** De dónde sale cada precio, para mostrarlo. */
 export const STORE_SOURCE: Record<Store, string> = {
   coope: "La Coope en Casa (al día)",
-  vital: "Tienda online de Vital (al día)",
+  mas: "ChangoMás Sarmiento 4114, Bahía Blanca (base oficial SEPA, un día de atraso)",
   carrefour: "Carrefour Market Brown 51, Bahía Blanca (base oficial SEPA, un día de atraso)",
 };
 
@@ -70,9 +73,6 @@ export interface HomeProduct {
   monthly: boolean;
   ean: string | null;
   coopeCode: string | null;
-  vitalSku: string | null;
-  vitalPackUnits: number | null;
-  vitalByPack: boolean;
   imageUrl: string | null;
   lastPaidCents: number | null;
   notes: string | null;

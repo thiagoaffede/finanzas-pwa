@@ -124,7 +124,7 @@ const LEADING = [
 ].map(normText);
 
 /** Marcas propias de los súper y segundas marcas baratas. */
-const HOUSE = ["marolio", "great value", "precio lider", "carrefour", "vital", "cooperativa", "la coope", "maxi", "dia", "check", "hacendado", "consumo", "economica", "best"].map(normText);
+const HOUSE = ["marolio", "great value", "precio lider", "carrefour", "vital", "cooperativa", "changomas", "la coope", "maxi", "dia", "check", "hacendado", "consumo", "economica", "best"].map(normText);
 
 const hasWord = (text: string, brand: string) => new RegExp(`(^|[^a-z0-9])${brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(text);
 

@@ -11,6 +11,10 @@ export const SEPA_PACKAGE = "https://datos.produccion.gob.ar/api/3/action/packag
 
 /** Carrefour Market "Bahia Blanca I", Brown 51: la única sucursal de Carrefour en Bahía que figura en SEPA. */
 export const CARREFOUR_BAHIA = { comercio: "10", sucursal: "114", label: "Carrefour Market Brown 51 (Bahía Blanca)" } as const;
+/** Hipermercado ChangoMás de Sarmiento 4114 (DORINKA SRL, la tienda online es masonline.com.ar). */
+export const MAS_BAHIA = { comercio: "11", sucursal: "3602", label: "ChangoMás Sarmiento 4114 (Bahía Blanca)" } as const;
+/** Sucursal de Bahía de cada súper que se lee de SEPA. */
+export const SEPA_BRANCH = { carrefour: CARREFOUR_BAHIA, mas: MAS_BAHIA } as const;
 
 export interface SepaRow {
   ean: string;
@@ -82,35 +86,43 @@ function lineSplitter(onLine: (l: string) => void) {
   };
 }
 
+export interface SepaTarget {
+  comercio: string;
+  sucursal: string;
+}
+
 /**
- * Lee el zip del día en streaming: entra al zip de la cadena (`comercio-sepa-<id>_`) y de ahí a productos.csv,
- * y devuelve solo las filas de la sucursal. También devuelve la fecha de los datos (carpeta YYYY-MM-DD del zip).
- * Corta la descarga apenas termina productos.csv de la cadena, así no baja el resto del archivo.
+ * Lee el zip del día en streaming: entra al zip de cada cadena pedida (`comercio-sepa-<id>_`) y de ahí a productos.csv,
+ * y devuelve solo las filas de cada sucursal (en el mismo orden que `targets`). También devuelve la fecha de los datos
+ * (carpeta YYYY-MM-DD del zip). Corta la descarga apenas terminan los productos.csv de todas las cadenas pedidas,
+ * así no baja el resto del archivo. Las cadenas vienen en cualquier orden.
  */
-export async function extractSepaStore(body: ReadableStream<Uint8Array>, opts: { comercio: string; sucursal: string }): Promise<{ date: ISODate | null; rows: SepaRow[] }> {
-  const rows: SepaRow[] = [];
+export async function extractSepaStores(body: ReadableStream<Uint8Array>, targets: readonly SepaTarget[]): Promise<{ date: ISODate | null; rows: SepaRow[][] }> {
+  const rows: SepaRow[][] = targets.map(() => []);
+  const found = targets.map(() => false);
+  const complete = targets.map(() => false);
   let date: ISODate | null = null;
-  let found = false;
-  let complete = false;
   let error: unknown = null;
-  const chainRe = new RegExp(`comercio-sepa-${opts.comercio}_`);
+  const chainRes = targets.map((t) => new RegExp(`comercio-sepa-${t.comercio}_`));
 
   const outer = new Unzip();
   outer.onfile = (f) => {
     const m = /^(\d{4}-\d{2}-\d{2})\//.exec(f.name);
     if (m) date = m[1];
-    if (!chainRe.test(f.name) || !f.name.endsWith(".zip")) return;
-    found = true;
+    if (!f.name.endsWith(".zip")) return;
+    const idx = chainRes.findIndex((re) => re.test(f.name));
+    if (idx < 0 || found[idx]) return;
+    found[idx] = true;
     const inner = new Unzip();
     inner.register(UnzipInflate);
     inner.onfile = (g) => {
       if (!/productos\.csv$/i.test(g.name)) return;
-      const split = lineSplitter(makeProductParser(opts.sucursal, (r) => rows.push(r)));
+      const split = lineSplitter(makeProductParser(targets[idx].sucursal, (r) => rows[idx].push(r)));
       g.ondata = (err, chunk, final) => {
         if (err) error = err;
         else {
           split(chunk, final);
-          if (final) complete = true;
+          if (final) complete[idx] = true;
         }
       };
       g.start();
@@ -131,12 +143,13 @@ export async function extractSepaStore(body: ReadableStream<Uint8Array>, opts: {
     }
     outer.push(value);
     if (error) break;
-    if (complete) {
+    if (complete.every(Boolean)) {
       await reader.cancel().catch(() => {});
       break;
     }
   }
   if (error) throw error instanceof Error ? error : new Error(String(error));
-  if (!found) throw new Error(`El archivo de SEPA no trae la cadena ${opts.comercio}.`);
+  const missing = targets.filter((_, i) => !found[i]).map((t) => t.comercio);
+  if (missing.length === targets.length) throw new Error(`El archivo de SEPA no trae la cadena ${missing.join(" ni la ")}.`);
   return { date, rows };
 }

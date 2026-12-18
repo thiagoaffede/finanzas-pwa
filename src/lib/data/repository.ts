@@ -59,7 +59,7 @@ export interface AppSettings {
   noRent: boolean;
   /** Cuánto pensás gastar por mes en el día a día (sin vencimientos fijos). null = proyectar con lo que venís gastando. */
   plannedVariableCents: number | null;
-  /** Última actualización de precios de la sección Hogar (Coope, Vital y Carrefour Bahía). */
+  /** Última actualización de precios de la sección Hogar (Coope, y Carrefour y ChangoMás Bahía). */
   homePricesSync: HomePricesSync | null;
 }
 

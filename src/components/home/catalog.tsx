@@ -9,14 +9,14 @@ import { CollapsibleSection, TODO_LIST } from "@/components/ui/section";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
 import { cheapest, unitPrice } from "@/lib/hogar/compare";
-import { AREA_LABEL, AREAS, STORE_LABEL, STORE_SOURCE, STORES, type HomeProduct } from "@/lib/hogar/types";
+import { AREA_LABEL, AREAS, SEPA_STORES, STORE_LABEL, STORE_SOURCE, STORES, type HomeProduct, type SepaStore } from "@/lib/hogar/types";
 import type { HomePricesSync } from "@/lib/hogar/refresh";
 import { dm, money, qtyLabel } from "./format";
 import { Thumb } from "./thumb";
 import { ProductDialog } from "./product-dialog";
 
 /** Catálogo: tus productos por rubro, con el precio de hoy en cada súper. */
-export function Catalog({ products, sync, carrefour, canSave }: { products: HomeProduct[]; sync: HomePricesSync | null; carrefour: { date: string | null; count: number }; canSave: boolean }) {
+export function Catalog({ products, sync, sepa, canSave }: { products: HomeProduct[]; sync: HomePricesSync | null; sepa: Record<SepaStore, { date: string | null; count: number }>; canSave: boolean }) {
   const router = useRouter();
   const [edit, setEdit] = useState<HomeProduct | null>(null);
   const [adding, setAdding] = useState(false);
@@ -70,7 +70,6 @@ export function Catalog({ products, sync, carrefour, canSave }: { products: Home
                               <Badge key={s} tone={best?.store === s ? "good" : "neutral"} title={`${STORE_SOURCE[s]} · ${dm(pr.date)}${pr.promoLabel ? ` · ${pr.promoLabel}` : ""}`}>
                                 {STORE_LABEL[s]} {money(unitPrice(pr))}
                                 {pr.promoCents != null ? " promo" : ""}
-                                {s === "vital" && p.vitalByPack && p.vitalPackUnits ? ` · bulto x${p.vitalPackUnits}` : ""}
                               </Badge>
                             );
                           })}
@@ -98,18 +97,20 @@ export function Catalog({ products, sync, carrefour, canSave }: { products: Home
         <p className="px-1 text-xs text-ink-3">
           Se actualizan solos todos los días a las 15:30.
           {sync ? ` Última vez: ${new Date(sync.at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" })}.` : ""}
-          {carrefour.date ? ` Carrefour: datos del ${dm(carrefour.date)} (${carrefour.count.toLocaleString("es-AR")} productos).` : " Carrefour todavía no se bajó."}
+          {SEPA_STORES.map((st) =>
+            sepa[st].date ? ` ${STORE_LABEL[st]}: datos del ${dm(sepa[st].date!)} (${sepa[st].count.toLocaleString("es-AR")} productos).` : ` ${STORE_LABEL[st]} todavía no se bajó.`,
+          ).join("")}
         </p>
         {sync?.errors.length ? <p className="px-1 text-xs text-warn">{sync.errors.slice(0, 3).join(" · ")}</p> : null}
         {canSave && (
           <div className="flex flex-wrap gap-2 px-1">
             <Button size="sm" variant="outline" onClick={() => refresh(false)} disabled={Boolean(busy)}>
               {busy === "rapido" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Coope y Vital ahora
+              La Coope ahora
             </Button>
             <Button size="sm" variant="outline" onClick={() => refresh(true)} disabled={Boolean(busy)}>
               {busy === "todo" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Todo, con Carrefour (~1 min)
+              Todo, con Carrefour y ChangoMás (~1 min)
             </Button>
           </div>
         )}

@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { groupHits, guessArea, tidyName } from "./search";
-import { vtexThumb, type StoreHit } from "./stores";
+import { ean13CheckDigit, eanFromImageName, vtexThumb, type StoreHit } from "./stores";
 
-const hit = (p: Partial<StoreHit> & Pick<StoreHit, "store" | "code" | "name">): StoreHit => ({ brand: null, ean: null, priceCents: 100000, promoCents: null, promoLabel: null, packUnits: null, ...p });
+const hit = (p: Partial<StoreHit> & Pick<StoreHit, "store" | "code" | "name">): StoreHit => ({ brand: null, ean: null, priceCents: 100000, promoCents: null, promoLabel: null, ...p });
 
 describe("groupHits", () => {
   it("junta por código de barras y toma el más barato", () => {
     const opts = groupHits(
       {
         coope: [hit({ store: "coope", code: "1", name: "Yerba Playadito 1 kg", priceCents: 529000 })],
-        vital: [hit({ store: "vital", code: "9", name: "Yerba Playadito 1kg", ean: "7790", priceCents: 450000, promoCents: 412900 })],
+        mas: [hit({ store: "mas", code: "9", name: "Yerba Playadito 1kg", ean: "7790", priceCents: 450000, promoCents: 412900 })],
         carrefour: [hit({ store: "carrefour", code: "7790", name: "YERBA PLAYADITO 1 KG", ean: "7790", priceCents: 520000 })],
       },
       "yerba playadito",
     );
     expect(opts).toHaveLength(2);
     expect(opts[0].key).toBe("ean:7790");
-    expect(Object.keys(opts[0].hits).sort()).toEqual(["carrefour", "vital"]);
+    expect(Object.keys(opts[0].hits).sort()).toEqual(["carrefour", "mas"]);
     expect(opts[0].bestCents).toBe(412900);
-    expect(opts[0].bestStore).toBe("vital");
+    expect(opts[0].bestStore).toBe("mas");
     expect(opts[1].hits.coope?.code).toBe("1");
   });
   it("prefiere la foto de Vital o Carrefour a la de la Coope", () => {
@@ -32,14 +32,14 @@ describe("groupHits", () => {
     expect(opts[0].imageUrl).toBe("https://carrefour/y");
   });
   it("intercala los que están en un solo súper", () => {
-    const vital = Array.from({ length: 10 }, (_, i) => hit({ store: "vital", code: `v${i}`, name: `Arroz V${i}`, ean: `77${i}` }));
+    const mas = Array.from({ length: 10 }, (_, i) => hit({ store: "mas", code: `v${i}`, name: `Arroz V${i}`, ean: `77${i}` }));
     const coope = Array.from({ length: 3 }, (_, i) => hit({ store: "coope", code: `c${i}`, name: `Arroz C${i}` }));
-    const opts = groupHits({ vital, coope }, "arroz", 6);
+    const opts = groupHits({ mas, coope }, "arroz", 6);
     expect(opts.filter((o) => o.hits.coope)).toHaveLength(3);
   });
   it("respeta el límite", () => {
-    const vital = Array.from({ length: 20 }, (_, i) => hit({ store: "vital", code: String(i), name: `Arroz ${i}`, ean: `77${i}` }));
-    expect(groupHits({ vital }, "arroz", 5)).toHaveLength(5);
+    const mas = Array.from({ length: 20 }, (_, i) => hit({ store: "mas", code: String(i), name: `Arroz ${i}`, ean: `77${i}` }));
+    expect(groupHits({ mas }, "arroz", 5)).toHaveLength(5);
   });
 });
 
@@ -64,5 +64,15 @@ describe("vtexThumb", () => {
   it("pide la foto chica a VTEX", () => {
     expect(vtexThumb("https://arvital.vtexassets.com/arquivos/ids/333074/174988.jpg?v=637977606083900000")).toBe("https://arvital.vtexassets.com/arquivos/ids/333074-160-160/174988.jpg");
     expect(vtexThumb("http://x")).toBeNull();
+  });
+});
+
+describe("eanFromImageName", () => {
+  it("saca el código de barras de la sucursal del nombre de la foto de Más Online", () => {
+    expect(eanFromImageName("https://masonlineprod.vtexassets.com/arquivos/ids/339070/Mayonesa-Hellmanns-Cl-sica-475-G-0779400000607-1.jpg?v=638665062189000000")).toBe("7794000006072");
+    expect(eanFromImageName("https://x/arquivos/ids/1/foto.jpg")).toBeNull();
+  });
+  it("calcula el dígito verificador", () => {
+    expect(ean13CheckDigit("779290000042")).toBe(8);
   });
 });

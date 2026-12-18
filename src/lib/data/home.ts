@@ -5,7 +5,7 @@ import type { ISODate } from "@/types/finance";
 import { atomic } from "./atomic";
 import { addGoalContribution, createTransaction } from "./repository";
 import { itemEstimate } from "@/lib/hogar/compare";
-import { AREA_CATEGORY, AREAS, ROOMS, STORES, type Area, type HomeList, type HomeListItem, type HomeOwned, type HomeProduct, type Priority, type Room, type Store, type StorePrice } from "@/lib/hogar/types";
+import { AREA_CATEGORY, AREAS, ROOMS, STORES, type Area, type HomeList, type HomeListItem, type HomeOwned, type HomeProduct, type Priority, type Room, type SepaStore, type Store, type StorePrice } from "@/lib/hogar/types";
 import type { SepaRow } from "@/lib/hogar/sepa";
 
 /** Acceso a datos de la sección Hogar. */
@@ -28,9 +28,6 @@ const toProduct = (p: ProductRow, prices: Partial<Record<Store, StorePrice>> = {
   monthly: p.monthly,
   ean: p.ean,
   coopeCode: p.coopeCode,
-  vitalSku: p.vitalSku,
-  vitalPackUnits: p.vitalPackUnits,
-  vitalByPack: p.vitalByPack,
   imageUrl: p.imageUrl,
   lastPaidCents: p.lastPaidCents,
   notes: p.notes,
@@ -90,9 +87,6 @@ export interface ProductInput {
   monthly?: boolean;
   ean?: string | null;
   coopeCode?: string | null;
-  vitalSku?: string | null;
-  vitalPackUnits?: number | null;
-  vitalByPack?: boolean;
   imageUrl?: string | null;
   notes?: string | null;
   wanted?: string | null;
@@ -106,9 +100,6 @@ const productValues = (p: Partial<ProductInput>) => {
   if (p.monthly !== undefined) out.monthly = p.monthly;
   if (p.ean !== undefined) out.ean = p.ean || null;
   if (p.coopeCode !== undefined) out.coopeCode = p.coopeCode || null;
-  if (p.vitalSku !== undefined) out.vitalSku = p.vitalSku || null;
-  if (p.vitalPackUnits !== undefined) out.vitalPackUnits = p.vitalPackUnits;
-  if (p.vitalByPack !== undefined) out.vitalByPack = p.vitalByPack;
   if (p.imageUrl !== undefined) out.imageUrl = p.imageUrl || null;
   if (p.notes !== undefined) out.notes = p.notes || null;
   if (p.wanted !== undefined) out.wanted = p.wanted || null;
@@ -146,7 +137,7 @@ export async function priceHistory(db: Db, productId: string) {
   return db.select().from(s.homePrices).where(eq(s.homePrices.productId, productId)).orderBy(asc(s.homePrices.date));
 }
 
-// ─── Catálogo SEPA (Carrefour Bahía) ────────────────────────────────────────
+// ─── Catálogo SEPA (Carrefour y ChangoMás Bahía) ────────────────────────────────────────
 export async function replaceStoreCatalog(db: Db, store: Store, date: ISODate, rows: SepaRow[]) {
   const seen = new Map<string, SepaRow>();
   for (const r of rows) seen.set(r.ean, r);
@@ -177,7 +168,7 @@ export async function linkedProducts(db: Db) {
   const rows = await db
     .select()
     .from(s.homeProducts)
-    .where(and(eq(s.homeProducts.archived, false), or(isNotNull(s.homeProducts.coopeCode), isNotNull(s.homeProducts.vitalSku), isNotNull(s.homeProducts.ean))));
+    .where(and(eq(s.homeProducts.archived, false), or(isNotNull(s.homeProducts.coopeCode), isNotNull(s.homeProducts.ean))));
   return rows.map((r) => toProduct(r));
 }
 
@@ -422,12 +413,13 @@ export interface HomeData {
   moving: HomeList;
   owned: HomeOwned[];
   goal: { id: string; name: string; targetCents: number; savedCents: number } | null;
-  carrefour: { date: string | null; count: number };
+  /** Catálogo SEPA de la sucursal de Bahía de cada súper: fecha de los datos y cuántos productos. */
+  sepa: Record<SepaStore, { date: string | null; count: number }>;
 }
 
 export async function loadHome(db: Db, month: string): Promise<HomeData> {
   const [monthList, moving] = await Promise.all([getMonthList(db, month), getMovingList(db)]);
-  const [products, owned, carrefour] = await Promise.all([listProducts(db), listOwned(db), storeCatalogInfo(db, "carrefour")]);
+  const [products, owned, carrefour, mas] = await Promise.all([listProducts(db), listOwned(db), storeCatalogInfo(db, "carrefour"), storeCatalogInfo(db, "mas")]);
   let goal: HomeData["goal"] = null;
   if (moving.goalId) {
     const [g] = await db.select().from(s.goals).where(eq(s.goals.id, moving.goalId));
@@ -436,7 +428,7 @@ export async function loadHome(db: Db, month: string): Promise<HomeData> {
       goal = { id: g.id, name: g.name, targetCents: g.targetCents, savedCents: Number(sum?.t ?? 0) };
     }
   }
-  return { products, month: monthList, moving, owned, goal, carrefour };
+  return { products, month: monthList, moving, owned, goal, sepa: { carrefour, mas } };
 }
 
 /** Para el tablero: la lista del mes si existe (sin crearla) y el catálogo. */

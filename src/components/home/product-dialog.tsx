@@ -17,7 +17,7 @@ import { money } from "./format";
 type Results = Record<Store, StoreHit[]> & { errors: string[] };
 
 /**
- * Alta o edición de un producto del catálogo. "Buscar en los súper" trae candidatos de la Coope, Vital y
+ * Alta o edición de un producto del catálogo. "Buscar en los súper" trae candidatos de la Coope, ChangoMás y
  * Carrefour Bahía; al elegir uno con código de barras, los otros dos se vinculan solos por ese código.
  */
 export function ProductDialog({
@@ -37,11 +37,8 @@ export function ProductDialog({
   const [area, setArea] = useState<Area>(product?.area ?? "alimentos");
   const [usualQty, setUsualQty] = useState(String(product?.usualQty ?? 1));
   const [monthly, setMonthly] = useState(product?.monthly ?? true);
-  const [byPack, setByPack] = useState(product?.vitalByPack ?? false);
   const [ean, setEan] = useState(product?.ean ?? "");
   const [coopeCode, setCoopeCode] = useState(product?.coopeCode ?? "");
-  const [vitalSku, setVitalSku] = useState(product?.vitalSku ?? "");
-  const [packUnits, setPackUnits] = useState<number | null>(product?.vitalPackUnits ?? null);
   const [picked, setPicked] = useState<Partial<Record<Store, string>>>({});
   const [q, setQ] = useState(product?.name ?? initialName ?? "");
   const [results, setResults] = useState<Results | null>(null);
@@ -62,10 +59,6 @@ export function ProductDialog({
   function pick(h: StoreHit) {
     setPicked((p) => ({ ...p, [h.store]: h.code }));
     if (h.store === "coope") setCoopeCode(h.code);
-    if (h.store === "vital") {
-      setVitalSku(h.code);
-      setPackUnits(h.packUnits);
-    }
     if (h.ean) setEan(h.ean);
     if (!name.trim()) setName(h.name);
   }
@@ -80,11 +73,8 @@ export function ProductDialog({
       area,
       usualQty: Number(usualQty.replace(",", ".")) || 1,
       monthly,
-      vitalByPack: byPack,
       ean: ean.trim() || null,
       coopeCode: coopeCode || null,
-      vitalSku: vitalSku || null,
-      vitalPackUnits: packUnits,
     };
     const r = product ? await send(`/api/home/products/${product.id}`, "PATCH", body) : await send("/api/home/products", "POST", { ...body, addToMonth });
     setBusy(false);
@@ -104,7 +94,8 @@ export function ProductDialog({
     router.refresh();
   }
 
-  const linked = { coope: coopeCode, vital: vitalSku, carrefour: ean };
+  // ChangoMás y Carrefour se vinculan por código de barras (su precio sale del catálogo SEPA de la sucursal).
+  const linked: Record<Store, string> = { coope: coopeCode, mas: ean, carrefour: ean };
 
   return (
     <Dialog title={product ? "Editar producto" : "Nuevo producto"} onClose={onClose}>
@@ -133,13 +124,6 @@ export function ProductDialog({
           </span>
           <input type="checkbox" role="switch" className="switch" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} />
         </label>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          <span>
-            En Vital lo compro por bulto
-            <span className="block text-xs text-ink-3">{packUnits ? `El bulto trae ${packUnits} unidades.` : "Si no, por unidad."}</span>
-          </span>
-          <input type="checkbox" role="switch" className="switch" checked={byPack} onChange={(e) => setByPack(e.target.checked)} />
-        </label>
 
         <div className="space-y-2 rounded-2xl border border-glass/80 bg-glass/40 p-3">
           <p className="text-sm font-medium">Precios en los súper</p>
@@ -148,7 +132,7 @@ export function ProductDialog({
               <Badge key={s} tone={linked[s] ? "good" : "neutral"}>
                 {linked[s] ? <Check className="h-3 w-3" /> : null}
                 {STORE_LABEL[s]}
-                {s === "carrefour" && !linked[s] ? " (necesita código de barras)" : ""}
+                {s !== "coope" && !linked[s] ? " (necesita código de barras)" : ""}
               </Badge>
             ))}
           </div>
@@ -164,7 +148,7 @@ export function ProductDialog({
                 <div key={s}>
                   <p className="mb-1 text-xs font-medium text-ink-2">{STORE_LABEL[s]}</p>
                   {results[s].length === 0 ? (
-                    <p className="text-xs text-ink-3">{s === "carrefour" ? "Nada en Carrefour Bahía (o todavía no se bajaron sus precios)." : "Sin resultados."}</p>
+                    <p className="text-xs text-ink-3">{s !== "coope" ? `Nada en ${STORE_LABEL[s]} Bahía (o todavía no se bajaron sus precios).` : "Sin resultados."}</p>
                   ) : (
                     <ul className="max-h-40 space-y-1 overflow-y-auto">
                       {results[s].map((h) => {
@@ -180,7 +164,6 @@ export function ProductDialog({
                               <span className="num shrink-0 text-ink-2">
                                 {h.promoCents ? <span className="text-good">{money(h.promoCents)} </span> : null}
                                 <span className={h.promoCents ? "line-through" : undefined}>{money(h.priceCents)}</span>
-                                {h.packUnits ? ` · x${h.packUnits}` : ""}
                               </span>
                             </button>
                           </li>

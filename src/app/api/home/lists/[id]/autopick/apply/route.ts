@@ -20,7 +20,6 @@ const hit = z.object({
   priceCents: z.number().int().min(0).nullable(),
   promoCents: z.number().int().min(0).nullable(),
   promoLabel: text(60).nullable(),
-  packUnits: z.number().int().min(1).max(1000).nullable(),
   imageUrl: text(500).nullish(),
 });
 const candidate = z.object({
@@ -33,7 +32,8 @@ const candidate = z.object({
   imageUrl: text(500)
     .refine((v) => !v || /^https:\/\//i.test(v))
     .nullable(),
-  hits: z.partialRecord(z.enum(STORES), hit),
+  // Renglones de una revisión abierta antes de sacar Vital pueden traer "vital": se ignora.
+  hits: z.record(z.string(), z.unknown()).transform((h) => Object.fromEntries(Object.entries(h).filter(([k]) => (STORES as readonly string[]).includes(k)))).pipe(z.partialRecord(z.enum(STORES), hit)),
 });
 
 const body = z.object({

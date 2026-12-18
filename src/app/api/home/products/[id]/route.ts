@@ -17,7 +17,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const row = await updateProduct(db, id, body.data);
   if (!row) return json({ error: "Producto no encontrado" }, { status: 404 });
   // Si cambió el vínculo con algún súper, trae el precio de nuevo.
-  if (body.data.ean !== undefined || body.data.coopeCode !== undefined || body.data.vitalSku !== undefined) {
+  if (body.data.ean !== undefined || body.data.coopeCode !== undefined) {
     const product = (await listProducts(db)).find((x) => x.id === id);
     if (product) await refreshProduct(db, product, todayAR());
   }

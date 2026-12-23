@@ -48,11 +48,21 @@
   /* La curva de las hojas de iOS: arranca rápido y frena largo, sin rebote. */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
+  /*
+   * Resortes con nombre (de rigidez/amortiguación reales, pasados a curva). La duración es parte
+   * del resorte: usarlos con la que dice cada uno.
+   */
+  --ease-lead: linear(0, 0.025, 0.09, 0.179, 0.282, 0.389, 0.494, 0.593, 0.683, 0.761, 0.828, 0.884, 0.929, 0.964, 0.991, 1.01, 1.024, 1.032, 1.036, 1.037, 1.037, 1.034, 1.031, 1.027, 1.023, 1.019, 1.015, 1.012, 1.009, 1.007, 1.004, 1.003, 1); /* 620/36 · 0.31s */
+  --ease-trail: linear(0, 0.028, 0.099, 0.197, 0.308, 0.424, 0.536, 0.64, 0.732, 0.812, 0.878, 0.932, 0.973, 1.004, 1.026, 1.039, 1.047, 1.05, 1.05, 1.047, 1.042, 1.037, 1.031, 1.025, 1.02, 1.015, 1.011, 1.007, 1.004, 1.002, 1, 0.999, 1); /* 190/19 · 0.58s */
+  --ease-pop: linear(0, 0.106, 0.36, 0.669, 0.953, 1.164, 1.281, 1.307, 1.264, 1.181, 1.085, 1.001, 0.941, 0.91, 0.906, 0.923, 0.95, 0.979, 1.004, 1.021, 1.028, 1.028, 1.023, 1.014, 1.005, 0.998, 0.993, 0.991, 0.991, 0.993, 0.996, 0.999, 1); /* 520/16 · 0.69s */
+
   --animate-sheet-in: sheet-in 0.5s var(--ease-sheet) both;
   --animate-fade-in: fade-in 0.25s ease-out both;
   --animate-page-in: page-in 0.42s var(--ease-sheet) backwards;
   --animate-island-in: island-in 0.55s var(--ease-spring) both;
   --animate-pop-in: pop-in 0.45s var(--ease-spring) both;
+  --animate-bump: bump 0.69s var(--ease-pop) backwards;
+  --animate-shake: shake 0.45s ease-out 0.2s;
 }
 
 /*
@@ -385,6 +395,100 @@ body {
   flex-direction: column;
   transition: transform 0.7s var(--ease-spring);
 }
+/* El número principal rueda desde cero al aparecer. */
+.roll[data-enter] .roll-digit {
+  animation: roll-in 0.7s var(--ease-sheet) backwards;
+}
+@keyframes roll-in {
+  from { transform: translateY(0); }
+}
+
+/* Pastilla elástica: el borde de adelante llega antes que el de atrás. */
+.stretch-pill {
+  --front: 0.31s var(--ease-lead);
+  --back: 0.58s var(--ease-trail);
+}
+.stretch-pill[data-axis="x"][data-forward="true"] {
+  transition: right var(--front), left var(--back), opacity 0.2s ease;
+}
+.stretch-pill[data-axis="x"][data-forward="false"] {
+  transition: left var(--front), right var(--back), opacity 0.2s ease;
+}
+.stretch-pill[data-axis="y"][data-forward="true"] {
+  transition: bottom var(--front), top var(--back), opacity 0.2s ease;
+}
+.stretch-pill[data-axis="y"][data-forward="false"] {
+  transition: top var(--front), bottom var(--back), opacity 0.2s ease;
+}
+
+/* Barras de avance: el relleno entero se desliza (no cambia de ancho, así no recalcula la página). */
+.progress-fill {
+  transition: transform 0.6s var(--ease-sheet);
+  animation: progress-in 0.8s var(--ease-sheet) backwards;
+}
+@keyframes progress-in {
+  from { transform: translateX(-100%); }
+}
+
+/* Tilde que se dibuja y texto que se tacha. */
+.tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: stroke-dashoffset 0.15s ease-in, opacity 0.05s linear 0.12s;
+}
+.tick[data-on="true"] path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: stroke-dashoffset 0.28s var(--ease-sheet) 0.06s, opacity 0.01s linear 0.06s;
+}
+.strike {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
+  transition: background-size 0.2s ease-out;
+}
+.strike[data-on="true"] {
+  background-size: 100% 1px;
+  transition: background-size 0.35s var(--ease-sheet) 0.1s;
+}
+/* En un aviso que recién aparece, el tilde se dibuja solo. */
+.draw-in {
+  stroke-dasharray: 1;
+  animation: draw-in 0.3s var(--ease-sheet) 0.25s backwards;
+}
+@keyframes draw-in {
+  from { stroke-dashoffset: 1; opacity: 0; }
+}
+@keyframes bump {
+  from { transform: scale(0.6); }
+}
+@keyframes shake {
+  20% { transform: translateX(-3px); }
+  45% { transform: translateX(2.5px); }
+  70% { transform: translateX(-1.5px); }
+}
+
+/*
+ * Secciones plegables: el contenido se despliega. Donde el navegador todavía no anima hasta
+ * "auto" solo se funde, y donde no conoce ::details-content abre de golpe, como siempre.
+ */
+@supports selector(::details-content) {
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+  .fold::details-content {
+    height: 0;
+    opacity: 0;
+    overflow-y: clip;
+    transition:
+      height 0.35s var(--ease-sheet),
+      opacity 0.25s ease-out,
+      content-visibility 0.35s allow-discrete;
+  }
+  .fold[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
 
 @keyframes sheet-in {
   from { transform: translateY(100%); }
@@ -437,5 +541,13 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  .roll-digit,
+  .draw-in {
+    animation: none !important;
+  }
+  .fold::details-content {
+    transition: none;
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Bar, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, ComposedChart } from "recharts";
+import { BAR_MOTION, LINE_MOTION } from "./motion";
 import { formatARS } from "@/lib/finance/money";
 
 export interface CashflowPoint {
@@ -81,17 +82,17 @@ export function CashflowChart({ data: raw, height = 260 }: { data: CashflowPoint
           <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} width={44} />
           <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--color-surface-muted)" }} />
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
-          <Bar dataKey="ingresos" name="Entra" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar {...BAR_MOTION} dataKey="ingresos" name="Entra" fill="var(--color-series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
           {split ? (
             <>
-              <Bar dataKey="seguros" stackId="g" name="Gastos seguros" fill="var(--color-series-2)" maxBarSize={22} />
-              <Bar dataKey="estimadoBar" stackId="g" name="Día a día (estimado)" fill="var(--color-series-2)" fillOpacity={0.35} radius={[4, 4, 0, 0]} maxBarSize={22} />
+              <Bar {...BAR_MOTION} dataKey="seguros" stackId="g" name="Gastos seguros" fill="var(--color-series-2)" maxBarSize={22} />
+              <Bar {...BAR_MOTION} dataKey="estimadoBar" stackId="g" name="Día a día (estimado)" fill="var(--color-series-2)" fillOpacity={0.35} radius={[4, 4, 0, 0]} maxBarSize={22} />
             </>
           ) : (
-            <Bar dataKey="gastos" name="Gastás" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+            <Bar {...BAR_MOTION} dataKey="gastos" name="Gastás" fill="var(--color-series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
           )}
-          <Line dataKey="cuentas" name="En tus cuentas" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
-          {data.some((d) => d.total !== undefined) && <Line dataKey="total" name="Con lo ahorrado" stroke="var(--color-series-3)" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />}
+          <Line {...LINE_MOTION} dataKey="cuentas" name="En tus cuentas" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />
+          {data.some((d) => d.total !== undefined) && <Line {...LINE_MOTION} dataKey="total" name="Con lo ahorrado" stroke="var(--color-series-3)" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, strokeWidth: 2, fill: "var(--color-surface)" }} type="monotone" />}
         </ComposedChart>
       </ResponsiveContainer>
     </div>

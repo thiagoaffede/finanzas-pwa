@@ -1,12 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, Info } from "lucide-react";
+import { CircleAlert, Info } from "lucide-react";
 import { dismissToast, useToast, type Toast } from "@/lib/ui/toast";
 import { haptic } from "@/lib/ui/haptics";
 import { cn } from "@/lib/utils";
 
-const ICON = { good: CircleCheck, bad: CircleAlert, info: Info } as const;
+/** El mismo ícono de lucide, pero con el tilde que se dibuja cuando baja el aviso. */
+function CheckDrawn({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 12 2 2 4-4" pathLength={1} className="draw-in" />
+    </svg>
+  );
+}
+
+const ICON = { good: CheckDrawn, bad: CircleAlert, info: Info } as const;
 const ICON_TONE = {
   good: "text-[#43c482]",
   bad: "text-[#f06e6b]",
@@ -55,7 +65,7 @@ export function Toaster() {
             : "animate-island-in",
         )}
       >
-        <Icon className={cn("h-5 w-5 shrink-0", ICON_TONE[shown.tone])} />
+        <Icon className={cn("h-5 w-5 shrink-0", ICON_TONE[shown.tone], shown.tone === "bad" && "animate-shake")} />
         <span className="min-w-0 text-left">{shown.text}</span>
       </button>
     </div>

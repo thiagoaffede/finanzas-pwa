@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <AppHeader>
             <DollarWidget />
           </AppHeader>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-32 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-2">
+          <main className="mx-auto w-full max-w-6xl flex-1 overflow-x-clip px-4 pb-32 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-2">
             <PullToRefresh>{children}</PullToRefresh>
           </main>
         </div>

@@ -14,6 +14,7 @@ import { addDays, todayAR } from "@/lib/finance";
 import { buildWeek, unplannedTasks } from "@/lib/study/organizer";
 import { weekStart } from "@/lib/study/pace";
 import { demoStudy } from "@/lib/study/demo";
+import { StretchPill } from "@/components/ui/stretch-pill";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Organizar estudio" };
@@ -61,15 +62,16 @@ export default async function OrganizarPage({ searchParams }: { searchParams: Pr
       </PageHeader>
       {!canSave && <DemoNotice />}
 
-      <nav className="glass flex gap-1 rounded-2xl p-1" aria-label="Secciones">
+      <nav className="glass relative flex gap-1 rounded-2xl p-1" aria-label="Secciones">
+        <StretchPill index={TABS.findIndex((t) => t.id === tab)} count={TABS.length} inset={4} gap={4} className="inset-y-1 rounded-xl bg-ink" />
         {TABS.map(({ id, label, icon: Icon }) => (
           <Link
             key={id}
             href={`/estudio/organizar?tab=${id}`}
             aria-current={tab === id ? "page" : undefined}
             className={cn(
-              "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors sm:flex-row sm:gap-1.5 sm:px-2 sm:py-2 sm:text-sm",
-              tab === id ? "bg-ink text-paper shadow-[0_6px_14px_-8px_rgba(17,26,44,0.7)]" : "text-ink-2 hover:bg-glass/60",
+              "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors duration-200 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-2 sm:text-sm",
+              tab === id ? "text-paper" : "text-ink-2 hover:bg-glass/60",
             )}
           >
             <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" strokeWidth={1.7} />

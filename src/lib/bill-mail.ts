@@ -111,6 +111,7 @@ export async function discardMailBill(db: Db, id: string) {
  * siguen solo dentro de personal.com.ar, así un mail trucho no puede mandar el script a otro lado.
  */
 const DOWNLOAD_SCRIPT = `const BUSQUEDA = "facturacion@email.personal.com.ar newer_than:40d";
+let ultimaPagina = "";
 
 function linkFactura(html) {
   const enlaces = /<a\\b[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
@@ -141,6 +142,7 @@ function bajarFactura(url) {
     const blob = r.getBlob();
     const b = blob.getBytes();
     if (b[0] === 37 && b[1] === 80 && b[2] === 68 && b[3] === 70) return blob.setName("factura-personal.pdf");
+    ultimaPagina = blob.getDataAsString ? blob.getDataAsString() : "";
     console.log("No llegó un PDF: " + r.getResponseCode() + " " + blob.getContentType() + " en " + url.split("?")[0]);
     return null;
   }
@@ -162,12 +164,21 @@ function facturasDelMail() {
 
 /** Para comprobar que el PDF se puede bajar, sin mandarlo a ningún lado. */
 export function gmailTestScript(): string {
-  return `${DOWNLOAD_SCRIPT}
-function probar() {
+  // "probar" va primero: es la función que Apps Script ejecuta si no se elige otra.
+  return `function probar() {
   const pdfs = facturasDelMail();
   console.log(pdfs.length ? "OK: se bajaron " + pdfs.length + " facturas en PDF" : "No se pudo bajar ninguna factura");
+  if (!pdfs.length && ultimaPagina) {
+    // La página sin estilos y con los códigos largos tapados, para ver dónde está el PDF.
+    const pagina = ultimaPagina
+      .replace(/<style[\\s\\S]*?<\\/style>|<!--[\\s\\S]*?-->/gi, "")
+      .replace(/[A-Za-z0-9%+\\/=]{30,}/g, "[código]")
+      .replace(/\\s*\\n\\s*/g, "\\n");
+    for (let i = 0; i < pagina.length && i < 21000; i += 7000) console.log(pagina.slice(i, i + 7000));
+  }
 }
-`;
+
+${DOWNLOAD_SCRIPT}`;
 }
 
 /** Script de Google Apps Script: cada 6 horas baja las facturas y las manda a la app. */

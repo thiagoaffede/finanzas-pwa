@@ -9,12 +9,9 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
-import { cn } from "@/lib/utils";
 import { AREA_LABEL, AREAS, STORE_LABEL, STORES, type Area, type HomeProduct, type Store } from "@/lib/hogar/types";
-import type { StoreHit } from "@/lib/hogar/stores";
-import { money } from "./format";
-
-type Results = Record<Store, StoreHit[]> & { errors: string[] };
+import { guessArea, type SearchOption } from "@/lib/hogar/search";
+import { SearchBrowser } from "./search-browser";
 
 /**
  * Alta o edición de un producto del catálogo. "Buscar en los súper" trae candidatos de la Coope, ChangoMás y
@@ -39,28 +36,15 @@ export function ProductDialog({
   const [monthly, setMonthly] = useState(product?.monthly ?? true);
   const [ean, setEan] = useState(product?.ean ?? "");
   const [coopeCode, setCoopeCode] = useState(product?.coopeCode ?? "");
-  const [picked, setPicked] = useState<Partial<Record<Store, string>>>({});
-  const [q, setQ] = useState(product?.name ?? initialName ?? "");
-  const [results, setResults] = useState<Results | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function search() {
-    if (q.trim().length < 2) return;
-    setSearching(true);
-    setError(null);
-    const r = await send<Results>(`/api/home/search?q=${encodeURIComponent(q.trim())}`, "GET");
-    setSearching(false);
-    if (!r.ok) return setError(r.error);
-    setResults(r.data);
-  }
-
-  function pick(h: StoreHit) {
-    setPicked((p) => ({ ...p, [h.store]: h.code }));
-    if (h.store === "coope") setCoopeCode(h.code);
-    if (h.ean) setEan(h.ean);
-    if (!name.trim()) setName(h.name);
+  function pick(opt: SearchOption) {
+    if (opt.hits.coope) setCoopeCode(opt.hits.coope.code);
+    if (opt.ean) setEan(opt.ean);
+    if (!name.trim()) setName(opt.name);
+    if (!product && !name.trim()) setArea(guessArea(opt.name));
   }
 
   async function save(e: React.FormEvent) {
@@ -98,6 +82,7 @@ export function ProductDialog({
   const linked: Record<Store, string> = { coope: coopeCode, mas: ean, carrefour: ean };
 
   return (
+    <>
     <Dialog title={product ? "Editar producto" : "Nuevo producto"} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <Field label="Nombre">
@@ -136,47 +121,10 @@ export function ProductDialog({
               </Badge>
             ))}
           </div>
-          <div className="flex gap-2">
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o código de barras" onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), search())} />
-            <Button type="button" variant="outline" onClick={search} disabled={searching} aria-label="Buscar en los súper">
-              {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            </Button>
-          </div>
-          {results && (
-            <div className="space-y-3 pt-1">
-              {STORES.map((s) => (
-                <div key={s}>
-                  <p className="mb-1 text-xs font-medium text-ink-2">{STORE_LABEL[s]}</p>
-                  {results[s].length === 0 ? (
-                    <p className="text-xs text-ink-3">{s !== "coope" ? `Nada en ${STORE_LABEL[s]} Bahía (o todavía no se bajaron sus precios).` : "Sin resultados."}</p>
-                  ) : (
-                    <ul className="max-h-40 space-y-1 overflow-y-auto">
-                      {results[s].map((h) => {
-                        const on = picked[s] === h.code || linked[s] === h.code;
-                        return (
-                          <li key={h.code}>
-                            <button
-                              type="button"
-                              onClick={() => pick(h)}
-                              className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs hover:bg-glass/70", on && "bg-good-soft")}
-                            >
-                              <span className="min-w-0 truncate">{h.name}</span>
-                              <span className="num shrink-0 text-ink-2">
-                                {h.promoCents ? <span className="text-good">{money(h.promoCents)} </span> : null}
-                                <span className={h.promoCents ? "line-through" : undefined}>{money(h.priceCents)}</span>
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              ))}
-              {results.errors.length > 0 && <p className="text-xs text-warn">{results.errors.join(" · ")}</p>}
-              <p className="text-xs text-ink-3">Con elegir uno que tenga código de barras alcanza: los otros súper se buscan solos por ese código.</p>
-            </div>
-          )}
+          <Button type="button" variant="outline" className="w-full" onClick={() => setBrowsing(true)}>
+            <Search className="h-4 w-4" /> Buscar en los súper
+          </Button>
+          <p className="text-xs text-ink-3">Con elegir uno que tenga código de barras alcanza: los otros súper se buscan solos por ese código.</p>
           <Field label="Código de barras" hint="Opcional. Lo completa la búsqueda.">
             <Input inputMode="numeric" className="num" value={ean} onChange={(e) => setEan(e.target.value.replace(/\D/g, ""))} />
           </Field>
@@ -198,5 +146,18 @@ export function ProductDialog({
         </div>
       </form>
     </Dialog>
+    {/* Va fuera de la otra ventana para que sus clics no la cierren. */}
+    {browsing && (
+      <SearchBrowser
+        title="Buscar en los súper"
+        initial={name}
+        onClose={() => setBrowsing(false)}
+        onPick={async (opt) => {
+          pick(opt);
+          return true;
+        }}
+      />
+    )}
+    </>
   );
 }

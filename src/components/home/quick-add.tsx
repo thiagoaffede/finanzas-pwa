@@ -2,21 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, PencilLine, Plus, Search } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
+import { LayoutGrid, Loader2, PencilLine, Plus } from "lucide-react";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
 import { cn } from "@/lib/utils";
 import { cheapest } from "@/lib/hogar/compare";
+import { withoutSize } from "@/lib/hogar/browse";
 import { groupHits, guessArea, type SearchOption } from "@/lib/hogar/search";
 import type { StoreHit } from "@/lib/hogar/stores";
 import { STORE_LABEL, STORES, type HomeList, type HomeListItem, type HomeProduct, type Store } from "@/lib/hogar/types";
 import { money } from "./format";
 import { Thumb } from "./thumb";
+import { SearchBrowser } from "./search-browser";
 
 type Results = Record<Store, StoreHit[]> & { errors: string[] };
 
-type Option = { kind: "mine"; product: HomeProduct } | { kind: "store"; opt: SearchOption } | { kind: "manual" };
+type Option = { kind: "mine"; product: HomeProduct } | { kind: "store"; opt: SearchOption } | { kind: "all" } | { kind: "manual" };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -37,28 +38,24 @@ async function createFromStore(opt: SearchOption, o: { addToMonth: boolean; mont
 
 /**
  * Buscador de productos: mientras escribís muestra tus productos y lo que hay en la Coope, ChangoMás y Carrefour
- * Bahía con precio y foto. Se usa en el alta rápida (desplegable) y para elegir el producto de un renglón (en línea).
+ * Bahía con precio y foto. Es el desplegable del alta rápida; la ventana con todo y filtros es SearchBrowser.
  */
 function ProductSearch({
-  initial = "",
   products,
   pendingIds,
   manual,
-  inline,
   busy,
   onChoose,
 }: {
-  initial?: string;
   products: HomeProduct[];
   pendingIds: Set<string | null>;
   /** Muestra "Crear … a mano" al final. */
   manual: boolean;
-  inline?: boolean;
   busy: boolean;
   onChoose: (o: Option, term: string) => Promise<boolean>;
 }) {
-  const [text, setText] = useState(initial);
-  const [focused, setFocused] = useState(Boolean(inline));
+  const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
   const [act, setAct] = useState({ key: "", idx: 0 });
   const [remote, setRemote] = useState<{ term: string; options: SearchOption[]; errors: string[] } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,6 +105,7 @@ function ProductSearch({
       }
       out.push({ kind: "store", opt });
     }
+    if (term.length >= 3) out.push({ kind: "all" });
     if (manual) out.push({ kind: "manual" });
     return out;
   }, [term, products, remote, byEan, manual]);
@@ -119,17 +117,16 @@ function ProductSearch({
 
   // Cierra el desplegable al tocar afuera.
   useEffect(() => {
-    if (inline) return;
     const onDown = (e: PointerEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) setFocused(false);
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
-  }, [inline]);
+  }, []);
 
   async function choose(o: Option) {
     if (busy) return;
-    if (o.kind === "manual") setFocused(false);
+    if (o.kind === "manual" || o.kind === "all") setFocused(false);
     if (await onChoose(o, term)) setText("");
   }
 
@@ -145,7 +142,7 @@ function ProductSearch({
     } else if (e.key === "Enter") {
       e.preventDefault();
       choose(options[active] ?? options[options.length - 1]);
-    } else if (e.key === "Escape" && !inline) {
+    } else if (e.key === "Escape") {
       setFocused(false);
     }
   }
@@ -154,27 +151,23 @@ function ProductSearch({
   const searching = term.length >= 3 && (loading || remote?.term !== term);
 
   return (
-    <div ref={boxRef} className={cn("relative", !inline && "mb-4")}>
+    <div ref={boxRef} className="relative mb-4">
       <label
-        className={cn(
-          "flex items-center gap-3 rounded-2xl border border-glass/80 bg-glass/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-glass/80 focus-within:ring-4 focus-within:ring-ink/[0.05]",
-          inline ? "h-12" : "h-14",
-        )}
+        className="flex h-14 items-center gap-3 rounded-2xl border border-glass/80 bg-glass/45 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus-within:bg-glass/80 focus-within:ring-4 focus-within:ring-ink/[0.05]"
       >
-        {inline ? <Search className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.7} /> : <Plus className="h-5 w-5 shrink-0 text-ink-2" strokeWidth={1.7} />}
+        <Plus className="h-5 w-5 shrink-0 text-ink-2" strokeWidth={1.7} />
         <input
           value={text}
           onChange={(e) => (setText(e.target.value), setFocused(true))}
           onFocus={() => setFocused(true)}
           onKeyDown={onKey}
-          placeholder={inline ? "Buscar en los súper" : "Buscar producto para agregar"}
+          placeholder="Buscar producto para agregar"
           className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-3"
-          aria-label={inline ? "Buscar el producto en los súper" : "Buscar producto para agregar a la lista"}
+          aria-label="Buscar producto para agregar a la lista"
           role="combobox"
           aria-expanded={show}
           aria-controls="product-search-options"
           autoComplete="off"
-          autoFocus={inline}
         />
         {(busy || (show && searching)) && <Loader2 className="h-4 w-4 animate-spin text-ink-3" />}
       </label>
@@ -183,14 +176,10 @@ function ProductSearch({
         <ul
           id="product-search-options"
           role="listbox"
-          className={cn(
-            inline
-              ? "mt-2 max-h-[55vh] overflow-y-auto"
-              : "absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-[50vh] overflow-y-auto rounded-2xl border border-glass/80 bg-surface/95 p-1.5 shadow-xl backdrop-blur-xl",
-          )}
+          className="absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-[50vh] overflow-y-auto rounded-2xl border border-glass/80 bg-surface/95 p-1.5 shadow-xl backdrop-blur-xl"
         >
           {options.map((o, idx) => (
-            <li key={o.kind === "mine" ? `m-${o.product.id}` : o.kind === "store" ? o.opt.key : "manual"} role="option" aria-selected={idx === active}>
+            <li key={o.kind === "mine" ? `m-${o.product.id}` : o.kind === "store" ? o.opt.key : o.kind} role="option" aria-selected={idx === active}>
               <button
                 type="button"
                 onPointerDown={(e) => e.preventDefault()}
@@ -200,6 +189,12 @@ function ProductSearch({
               >
                 {o.kind === "mine" && <MineRow product={o.product} inList={pendingIds.has(o.product.id)} />}
                 {o.kind === "store" && <StoreRow opt={o.opt} />}
+                {o.kind === "all" && (
+                  <span className="flex items-center gap-2 font-medium">
+                    <LayoutGrid className="h-4 w-4" />
+                    Ver todos los resultados, con filtros
+                  </span>
+                )}
                 {o.kind === "manual" && (
                   <span className="flex items-center gap-2 text-ink-2">
                     <PencilLine className="h-4 w-4" />
@@ -215,7 +210,7 @@ function ProductSearch({
             </li>
           )}
           {term.length > 0 && term.length < 3 && <li className="px-3 py-2 text-xs text-ink-3">Escribí un poco más para buscar en los súper.</li>}
-          {!searching && term.length >= 3 && options.every((o) => o.kind === "manual") && <li className="px-3 py-2 text-xs text-ink-3">No encontré nada. Probá con otras palabras o la marca.</li>}
+          {!searching && term.length >= 3 && options.every((o) => o.kind === "manual" || o.kind === "all") && <li className="px-3 py-2 text-xs text-ink-3">No encontré nada. Probá con otras palabras o la marca.</li>}
           {remote?.term === term && remote.errors.length > 0 && <li className="px-3 py-2 text-xs text-warn">{remote.errors.join(" · ")}</li>}
         </ul>
       )}
@@ -223,16 +218,26 @@ function ProductSearch({
   );
 }
 
+/** El producto tuyo que es este resultado (mismo código de barras o mismo código de la Coope). */
+function ownProduct(products: HomeProduct[], opt: SearchOption) {
+  return products.find((p) => (opt.ean && p.ean === opt.ean) || (opt.hits.coope && p.coopeCode === opt.hits.coope.code));
+}
+
 /** Alta rápida de la lista del mes. */
 export function QuickAdd({ list, products, onManual }: { list: HomeList; products: HomeProduct[]; onManual: (name: string) => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [browse, setBrowse] = useState<string | null>(null);
   const pending = useMemo(() => new Set(list.items.filter((i) => i.status !== "comprado").map((i) => i.productId)), [list.items]);
 
   async function choose(o: Option, term: string) {
     if (o.kind === "manual") {
       onManual(term);
       return true;
+    }
+    if (o.kind === "all") {
+      setBrowse(term);
+      return false;
     }
     if (o.kind === "mine" && pending.has(o.product.id)) {
       toast("Ya está en la lista", "info");
@@ -253,7 +258,27 @@ export function QuickAdd({ list, products, onManual }: { list: HomeList; product
     return true;
   }
 
-  return <ProductSearch products={products} pendingIds={pending} manual busy={busy} onChoose={choose} />;
+  return (
+    <>
+      <ProductSearch products={products} pendingIds={pending} manual busy={busy} onChoose={choose} />
+      {browse != null && (
+        <SearchBrowser
+          title="Buscar productos"
+          initial={browse}
+          products={products}
+          pendingIds={pending}
+          busy={busy}
+          stayOpen
+          onClose={() => setBrowse(null)}
+          onPick={(opt) => {
+            const own = ownProduct(products, opt);
+            return choose(own ? { kind: "mine", product: own } : { kind: "store", opt }, "");
+          }}
+          onPickMine={(product) => choose({ kind: "mine", product }, "")}
+        />
+      )}
+    </>
+  );
 }
 
 /** Elegir qué producto comprar para un renglón que solo tiene nombre (por ejemplo, de una lista prearmada). */
@@ -262,17 +287,17 @@ export function LinkItemDialog({ item, products, onClose }: { item: HomeListItem
   const [busy, setBusy] = useState(false);
   const [monthly, setMonthly] = useState(true);
 
-  async function choose(o: Option) {
-    if (o.kind === "manual") return false;
+  async function link(mine: HomeProduct | undefined, opt?: SearchOption) {
+    if (busy) return false;
     setBusy(true);
     let productId: string;
     let name: string;
-    if (o.kind === "mine") {
-      productId = o.product.id;
-      name = o.product.name;
+    if (mine) {
+      productId = mine.id;
+      name = mine.name;
     } else {
       // Lo básico se compra todos los meses: queda marcado así, con la cantidad del renglón.
-      const r = await createFromStore(o.opt, { addToMonth: false, monthly, usualQty: item.qty, wanted: item.name });
+      const r = await createFromStore(opt!, { addToMonth: false, monthly, usualQty: item.qty, wanted: item.name });
       if (!r.ok) {
         setBusy(false);
         toast(r.error, "bad");
@@ -288,23 +313,30 @@ export function LinkItemDialog({ item, products, onClose }: { item: HomeListItem
       return false;
     }
     toast(`Elegiste: ${name}`);
-    onClose();
     router.refresh();
     return true;
   }
 
   return (
-    <Dialog title={`¿Cuál ${item.name.toLowerCase()}?`} onClose={onClose}>
-      <p className="mb-3 text-sm text-ink-2">Elegí el que comprás. Queda vinculado y sus precios se actualizan solos.</p>
-      <label className="mb-3 flex items-center justify-between gap-3 text-sm">
-        <span>
-          Todos los meses
-          <span className="block text-xs text-ink-3">Si es nuevo, entra solo en la lista de cada mes ({item.qty} por mes).</span>
-        </span>
-        <input type="checkbox" role="switch" className="switch" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} />
-      </label>
-      <ProductSearch initial={item.name} products={products} pendingIds={new Set()} manual={false} inline busy={busy} onChoose={choose} />
-    </Dialog>
+    <SearchBrowser
+      title={`¿Cuál ${item.name.toLowerCase()}?`}
+      initial={withoutSize(item.name)}
+      products={products}
+      pendingIds={new Set()}
+      busy={busy}
+      onClose={onClose}
+      onPick={(opt) => link(ownProduct(products, opt), opt)}
+      onPickMine={(p) => link(p)}
+      extra={
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            Todos los meses
+            <span className="block text-xs text-ink-3">Si es nuevo, entra solo en la lista de cada mes ({item.qty} por mes).</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} />
+        </label>
+      }
+    />
   );
 }
 

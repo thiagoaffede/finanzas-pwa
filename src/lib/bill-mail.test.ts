@@ -60,7 +60,7 @@ describe("script de Gmail", () => {
       fetch: (url: string, opts: { method?: string }) => {
         if (opts.method === "post") {
           sent.push(url);
-          return { getResponseCode: () => 200, getContentText: () => "" };
+          return { getResponseCode: () => 200, getContentText: () => '{"status":"new"}' };
         }
         opened.push(url);
         const r = responses[url] ?? {};
@@ -74,11 +74,17 @@ describe("script de Gmail", () => {
       },
     };
     const body = `<a href="https://otro.example/x">Pagar factura</a><a href="${href}"><b>Ver\r\n factura</b></a>`;
-    const GmailApp = { search: () => [{ getMessages: () => [{ getBody: () => body }] }] };
-    new Function("UrlFetchApp", "GmailApp", "console", `${gmailScript("https://app.test", "clave")}\nrevisarFacturas();`)(
+    const GmailApp = { search: () => [{ getMessages: () => [{ getBody: () => body, getId: () => "m1" }] }] };
+    const saved = new Map<string, string>();
+    const PropertiesService = {
+      getScriptProperties: () => ({ getProperty: (k: string) => saved.get(k), setProperty: (k: string, v: string) => saved.set(k, v) }),
+    };
+    // Dos vueltas: la segunda no tiene que volver a bajar ni mandar lo ya entregado.
+    new Function("UrlFetchApp", "GmailApp", "console", "PropertiesService", `${gmailScript("https://app.test", "clave")}\nrevisarFacturas();revisarFacturas();`)(
       UrlFetchApp,
       GmailApp,
       { log: (m: string) => logs.push(m) },
+      PropertiesService,
     );
     return { opened, sent, logs };
   };
@@ -113,7 +119,7 @@ describe("script de Gmail", () => {
       expect(run({}, href).opened).toEqual([]);
     }
     const r = run({ "https://click.info.personal.com.ar/x": { location: "https://malo.example/f.pdf" } }, "https://click.info.personal.com.ar/x");
-    expect(r.opened).toHaveLength(1);
+    expect(r.opened.filter((u) => u.includes("malo"))).toEqual([]);
     expect(r.sent).toEqual([]);
   });
 

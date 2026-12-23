@@ -164,13 +164,14 @@ function bajarFactura(url) {
   return null;
 }
 
-function facturasDelMail() {
+function facturasDelMail(yaEnviados) {
   const pdfs = [];
   for (const hilo of GmailApp.search(BUSQUEDA, 0, 5)) {
     for (const mensaje of hilo.getMessages()) {
+      if (yaEnviados && yaEnviados.getProperty(mensaje.getId())) continue;
       const link = linkFactura(mensaje.getBody());
       const pdf = link && bajarFactura(link);
-      if (pdf) pdfs.push(pdf);
+      if (pdf) pdfs.push({ pdf, id: mensaje.getId() });
     }
   }
   return pdfs;
@@ -196,13 +197,15 @@ export function gmailTestScript(): string {
 ${DOWNLOAD_SCRIPT}`;
 }
 
-/** Script de Google Apps Script: cada 6 horas baja las facturas y las manda a la app. */
+/** Script de Google Apps Script: cada hora baja las facturas y las manda a la app. */
 export function gmailScript(appUrl: string, token: string): string {
   return `const PILA = "${appUrl}/api/inbound/bill";
 const CLAVE = "${token}";
 ${DOWNLOAD_SCRIPT}
 function revisarFacturas() {
-  for (const pdf of facturasDelMail()) {
+  // Los mails ya entregados no se vuelven a bajar.
+  const enviados = PropertiesService.getScriptProperties();
+  for (const { pdf, id } of facturasDelMail(enviados)) {
     const r = UrlFetchApp.fetch(PILA, {
       method: "post",
       headers: { Authorization: "Bearer " + CLAVE },
@@ -210,12 +213,13 @@ function revisarFacturas() {
       muteHttpExceptions: true,
     });
     console.log(r.getResponseCode() + " " + r.getContentText());
+    if (/"status":"(new|duplicate)"/.test(r.getContentText())) enviados.setProperty(id, "1");
   }
 }
 
 function instalar() {
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("revisarFacturas").timeBased().everyHours(6).create();
+  ScriptApp.newTrigger("revisarFacturas").timeBased().everyHours(1).create();
   revisarFacturas();
 }
 `;

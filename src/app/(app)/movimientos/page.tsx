@@ -8,6 +8,7 @@ import { AccountsManager } from "@/components/forms/accounts-manager";
 import { BillsList, NewBillForm } from "@/components/forms/bills-list";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { ImportStatement } from "@/components/forms/import-statement";
+import { MercadoPagoCard } from "@/components/forms/mercadopago-card";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { filterMovements, loadFinanceContext, toTxView } from "@/lib/data/context";
 import { categoryHistory, searchTransactions, type MovementFilters } from "@/lib/data/repository";
@@ -64,6 +65,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
         </div>
       </PageHeader>
       {ctx.demo && <DemoNotice />}
+      {!ctx.demo && <MercadoPagoCard accounts={pesoAccounts.filter((a) => a.kind !== "plazo_fijo" && a.kind !== "tarjeta").map(({ id, name }) => ({ id, name }))} />}
       <MovementsView
         transactions={movements}
         transfers={transfers}

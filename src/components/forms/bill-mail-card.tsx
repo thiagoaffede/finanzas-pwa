@@ -12,12 +12,12 @@ import { dateLabel } from "@/lib/labels";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
 
-type Pending = { id: string; lineCents: number; totalCents: number | null; dueDate: string; existing: { amountCents: number; paid: boolean } | null };
+type Pending = { id: string; provider: "PERSONAL" | "BVC"; amountCents: number; totalCents: number | null; dueDate: string; secondDueDate: string | null; existing: { amountCents: number; paid: boolean } | null };
 type Data = { line: string | null; lastSeenAt: string | null; script: string | null; pending: Pending[] };
 
 const fetchData = (): Promise<Data | null> => fetch("/api/bill-mail").then((r) => (r.ok ? r.json() : null), () => null);
 
-/** Factura de Personal que llega por mail: se toma solo tu línea y se confirma acá. */
+/** Facturas que llegan por mail (Personal: solo tu línea; BVC): se confirman acá. */
 export function BillMailCard() {
   const router = useRouter();
   const [data, setData] = useState<Data | null>(null);
@@ -65,18 +65,19 @@ export function BillMailCard() {
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Factura de Personal por mail</CardTitle>
-          <CardDescription>Llega sola desde Gmail, con lo de tu línea. No se carga hasta que la confirmes.</CardDescription>
+          <CardTitle>Facturas por mail</CardTitle>
+          <CardDescription>Personal (solo tu línea) y BVC llegan desde Gmail. No se cargan hasta que las confirmes.</CardDescription>
         </div>
       </CardHeader>
 
       {data.pending.map((p) => (
         <div key={p.id} className="mb-3 rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm">
           <p className="font-medium">
-            Tu línea: <span className="num">{formatARS(p.lineCents)}</span> · vence {dateLabel(p.dueDate)}
+            {p.provider === "BVC" ? "BVC" : "Personal, tu línea"}: <span className="num">{formatARS(p.amountCents)}</span> · vence {dateLabel(p.dueDate)}
           </p>
           <p className="mt-1 text-xs text-ink-2">
             {p.totalCents ? `La factura completa es de ${formatARS(p.totalCents)}. ` : ""}
+            {p.secondDueDate ? `Segundo vencimiento: ${dateLabel(p.secondDueDate)}. ` : ""}
             {p.existing?.paid
               ? `Ese mes ya figura pagado (${formatARS(p.existing.amountCents)}): no se cambia.`
               : p.existing
@@ -108,7 +109,7 @@ export function BillMailCard() {
       {open && (
         <Dialog title="Conectar Gmail" onClose={() => setOpen(false)}>
           <div className="grid gap-3 text-sm">
-            <Field label="Tu número de línea" hint="Con característica, sin 0 ni 15.">
+            <Field label="Tu número de línea de Personal" hint="Con característica, sin 0 ni 15.">
               <Input inputMode="tel" defaultValue={data.line ?? ""} onChange={(e) => setLine(e.target.value)} placeholder="291 4000000" />
             </Field>
             <Button size="sm" variant="outline" disabled={busy || !line} onClick={() => post({ action: "setup", line }, "Línea guardada")}>
@@ -125,7 +126,7 @@ export function BillMailCard() {
                     .
                   </li>
                   <li>Borrá lo que aparece, pegá el script y guardá.</li>
-                  <li>Arriba elegí la función &quot;instalar&quot; y tocá Ejecutar.</li>
+                  <li>Tocá Ejecutar (arriba tiene que decir &quot;instalar&quot;).</li>
                   <li>Aceptá los permisos. Si dice que Google no verificó la app: Configuración avanzada → Ir al proyecto.</li>
                 </ol>
                 <Button size="sm" onClick={() => copy(data.script!)}>

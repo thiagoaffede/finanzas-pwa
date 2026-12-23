@@ -29,10 +29,10 @@ export async function POST(req: Request) {
   const result = await receiveBillPdf(db, config, { name: file.name, data, text });
   if (result.status === "new" && pushConfigured()) {
     await sendToAll(db, {
-      title: "Llegó la factura de Personal",
-      body: `Tu línea: ${formatARS(result.bill.lineCents)}, vence el ${dateLabel(result.bill.dueDate)}. Entrá para confirmarla.`,
+      title: `Llegó la factura de ${result.bill.provider === "BVC" ? "BVC" : "Personal"}`,
+      body: `${formatARS(result.bill.amountCents)}, vence el ${dateLabel(result.bill.dueDate)}. Entrá para confirmarla.`,
       url: "/movimientos",
-      tag: "factura-mail",
+      tag: `factura-${result.bill.provider}`,
     }).catch((e) => console.error("push factura", e));
   }
   return json({ status: result.status });

@@ -118,11 +118,13 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - Aviso en el inicio si pasó más de un mes sin backup.
 - Todo protegido con contraseña.
 
-## Factura de Personal por mail
+## Facturas por mail (Personal y BVC)
 
-En **Movimientos → Factura de Personal por mail** se guarda tu número de línea y se copia un script para
-[Google Apps Script](https://script.google.com). Corre en tu Gmail cada hora: como el mail de Personal no trae el PDF, sigue el botón
-"Ver factura" (solo dentro de personal.com.ar), lo manda a la app y ésta toma solo lo de tu línea. Queda para revisar y no se carga hasta que la confirmes. No necesita variables de entorno.
+En **Movimientos → Facturas por mail** se guarda tu número de línea y se copia un script para
+[Google Apps Script](https://script.google.com). Corre en tu Gmail cada hora: el mail de BVC trae el PDF
+adjunto; el de Personal no, así que sigue el botón "Ver factura" (solo dentro de personal.com.ar).
+La app toma de Personal solo lo de tu línea. Cada factura queda para revisar y no se carga hasta que la
+confirmes. No necesita variables de entorno.
 
 ## Stack
 

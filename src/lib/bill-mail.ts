@@ -69,15 +69,22 @@ export async function receiveBillPdf(db: Db, config: BillMailConfig, file: { nam
 }
 
 const NAMES = {
-  PERSONAL: { label: "Personal", match: /\bpersonal\b/i },
-  BVC: { label: "BVC (internet)", match: /\b(bvc|bvnet)\b/i },
+  // Con qué nombres puede estar cargado a mano como gasto fijo.
+  PERSONAL: { label: "Personal", match: /\b(personal|celular|l[ií]nea m[oó]vil)(?![a-z])/i },
+  BVC: { label: "BVC (internet)", match: /\b(bvc|bvnet|internet)\b/i },
 };
 
 /** El vencimiento de esa empresa que ya esté cargado para ese mes (a mano o como gasto fijo). */
 async function sameMonthBill(db: Db, { provider, dueDate }: MailBill) {
   const month = dueDate.slice(0, 7);
   const rows = await listBills(db, { from: `${month}-01` });
-  return rows.find((b) => b.dueDate.startsWith(month) && (b.provider === provider || NAMES[provider].match.test(b.providerLabel ?? ""))) ?? null;
+  const same = rows.filter(
+    (b) =>
+      b.dueDate.startsWith(month) &&
+      (b.provider === provider || (NAMES[provider].match.test(b.providerLabel ?? "") && !/pr[eé]stamo/i.test(`${b.providerLabel} ${b.category}`))),
+  );
+  // Si hay más de uno, manda el gasto fijo.
+  return same.find((b) => b.recurring) ?? same[0] ?? null;
 }
 
 export async function pendingMailBills(db: Db) {
@@ -86,7 +93,7 @@ export async function pendingMailBills(db: Db) {
     docs.map(async (d) => {
       const bill = d.data as MailBill;
       const found = await sameMonthBill(db, bill);
-      return { id: d.id, ...bill, existing: found ? { amountCents: found.amountCents, paid: found.status === "paid" } : null };
+      return { id: d.id, ...bill, existing: found ? { label: found.providerLabel ?? NAMES[bill.provider].label, amountCents: found.amountCents, paid: found.status === "paid" } : null };
     }),
   );
 }

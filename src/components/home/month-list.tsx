@@ -89,6 +89,15 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
     router.refresh();
   }
 
+  /** Borra la lista entera (lo que falta comprar y el carrito). Lo ya comprado y los productos quedan. */
+  async function deleteList() {
+    if (!window.confirm(`¿Eliminar la lista? Se sacan ${open.length === 1 ? "el producto pendiente" : `los ${open.length} productos pendientes`}. Lo ya comprado y tus productos quedan.`)) return;
+    const r = await send(`/api/home/lists/${list.id}/items`, "DELETE");
+    if (!r.ok) return toast(r.error, "bad");
+    toast("Lista eliminada");
+    router.refresh();
+  }
+
   async function remove(i: HomeListItem) {
     const r = await send(`/api/home/items/${i.id}`, "DELETE");
     if (!r.ok) return toast(r.error, "bad");
@@ -108,9 +117,17 @@ export function MonthList({ list, products, accounts, today, canSave, spentCents
             <ShoppingCart className="h-5 w-5 text-ink-2" strokeWidth={1.7} />
             <span className="font-semibold">{list.name}</span>
           </h2>
-          <p className="text-xs text-ink-3">
-            {open.length} para comprar{cart.length ? ` · ${cart.length} en el carrito` : ""}
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-ink-3">
+              {open.length} para comprar{cart.length ? ` · ${cart.length} en el carrito` : ""}
+            </p>
+            {canSave && open.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" className="text-bad" onClick={deleteList}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar lista
+              </Button>
+            )}
+          </div>
         </div>
 
         {canSave && (

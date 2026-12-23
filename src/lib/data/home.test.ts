@@ -48,6 +48,14 @@ describe("hogar (PGlite)", () => {
     expect((await home.getMonthList(db, "2027-02")).budgetCents).toBe(250_000_00);
   });
 
+  it("eliminar lista saca lo no comprado y no la vuelve a armar", async () => {
+    const list = await home.getMonthList(db, "2028-05");
+    await home.updateItem(db, list.items[0].id, { status: "carrito" });
+    expect(await home.clearOpenItems(db, list.id)).toBe(2);
+    expect((await home.getMonthList(db, "2028-05")).items).toHaveLength(0);
+    expect((await home.getMonthList(db, "2027-01")).items).toHaveLength(2);
+  });
+
   it("guarda precios por súper y suma Carrefour del catálogo SEPA por código de barras", async () => {
     const [yerba] = (await home.listProducts(db)).filter((p) => p.ean);
     await home.savePrice(db, yerba.id, { store: "coope", date: "2027-01-05", priceCents: 529000, promoCents: null, promoLabel: null });

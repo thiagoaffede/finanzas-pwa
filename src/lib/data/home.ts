@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import * as s from "@/lib/db/schema";
 import type { Db } from "./db-type";
 import type { ISODate } from "@/types/finance";
@@ -271,6 +271,15 @@ export async function addPresetItems(db: Db, listId: string, items: { name: stri
 export async function updateItem(db: Db, id: string, patch: Partial<ItemInput>) {
   const [row] = await db.update(s.homeListItems).set({ ...itemValues(patch), updatedAt: new Date() }).where(eq(s.homeListItems.id, id)).returning();
   return row ?? null;
+}
+
+/** Saca de la lista todo lo que no se compró; lo comprado queda con su movimiento. */
+export async function clearOpenItems(db: Db, listId: string) {
+  const rows = await db
+    .delete(s.homeListItems)
+    .where(and(eq(s.homeListItems.listId, listId), ne(s.homeListItems.status, "comprado")))
+    .returning({ id: s.homeListItems.id });
+  return rows.length;
 }
 
 export async function deleteItem(db: Db, id: string) {

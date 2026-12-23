@@ -89,8 +89,31 @@ function coopeHit(a: CoopeArticle): StoreHit {
 
 /** Busca por nombre (o código de barras) con precios. */
 export async function coopeSearch(term: string, limit = 12): Promise<StoreHit[]> {
+  return (await coopePage(term, 0)).slice(0, limit);
+}
+
+/** Todos los resultados: la Coope los entrega por tandas. */
+export async function coopeSearchAll(term: string, maxPages = 8): Promise<StoreHit[]> {
+  const out = new Map<string, StoreHit>();
+  for (let page = 0; page < maxPages; page++) {
+    let hits: StoreHit[];
+    try {
+      hits = await coopePage(term, page);
+    } catch (e) {
+      // Si falla una tanda posterior, sirven las que ya llegaron.
+      if (page === 0) throw e;
+      break;
+    }
+    const before = out.size;
+    for (const h of hits) out.set(h.code, h);
+    if (out.size === before) break;
+  }
+  return [...out.values()];
+}
+
+async function coopePage(term: string, page: number): Promise<StoreHit[]> {
   const body = {
-    pagina: 0,
+    pagina: page,
     filtros: {
       preciomenor: -1, preciomayor: -1, categoria: [], marca: [], tipo_seleccion: "busqueda", tipo_relacion: "busqueda",
       filtros_gramaje: [], filtros_descuento: [], ofertas: false, modificado: false, primer_filtro: "", termino: term,
@@ -99,7 +122,7 @@ export async function coopeSearch(term: string, limit = 12): Promise<StoreHit[]>
   };
   const raw = await getJson(`${COOPE}/articulos/pagina_busqueda`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   const d = coopeData<{ articulos?: CoopeArticle[] }>(raw);
-  return (d.articulos ?? []).slice(0, limit).map(coopeHit);
+  return (d.articulos ?? []).map(coopeHit);
 }
 
 /** El producto que tiene ese código de barras (el buscador lo encuentra con coincidencia exacta). */
@@ -151,10 +174,17 @@ export function eanFromImageName(url: string): string | null {
 }
 
 /** Fotos de una tienda online para una búsqueda, por código de barras. */
-export async function storeImages(store: "carrefour" | "mas", term: string, limit = 24): Promise<Map<string, string>> {
-  const raw = (await getJson(`${VTEX_SEARCH[store]}?query=${encodeURIComponent(term)}&count=${limit}&locale=es-AR`)) as { products?: VtexProduct[] };
+export async function storeImages(store: "carrefour" | "mas", term: string, limit = 24, pages = 1): Promise<Map<string, string>> {
+  const lists = await Promise.all(
+    Array.from({ length: pages }, async (_, i) => {
+      const url = `${VTEX_SEARCH[store]}?query=${encodeURIComponent(term)}&count=${limit}&page=${i + 1}&locale=es-AR`;
+      const req = getJson(url) as Promise<{ products?: VtexProduct[] }>;
+      // Con varias páginas, una que falle no tira las fotos de las otras.
+      return ((await (i === 0 ? req : req.catch(() => ({ products: [] })))).products ?? []) as VtexProduct[];
+    }),
+  );
   const out = new Map<string, string>();
-  for (const p of raw.products ?? []) {
+  for (const p of lists.flat()) {
     const it = p.items?.[0];
     const full = it?.images?.[0]?.imageUrl;
     const url = vtexThumb(full);

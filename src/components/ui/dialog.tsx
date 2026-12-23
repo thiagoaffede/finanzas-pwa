@@ -13,8 +13,12 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { haptic, reducedMotion } from "@/lib/ui/haptics";
+import { cn } from "@/lib/utils";
 
 const CloseContext = createContext<(() => void) | null>(null);
+
+/** Ventanas abiertas, la de arriba al final: Escape cierra solo esa. */
+const openDialogs: symbol[] = [];
 
 /** Cierra la ventana en la que estás, con la animación de salida (por ejemplo, después de guardar). */
 export function useDialogClose() {
@@ -34,10 +38,13 @@ export function Dialog({
   title,
   onClose,
   children,
+  wide,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  /** Ventana grande, casi toda la pantalla; el contenido maneja su propio scroll. */
+  wide?: boolean;
 }) {
   const [closing, setClosing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -79,7 +86,9 @@ export function Dialog({
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const id = Symbol();
+    openDialogs.push(id);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && openDialogs[openDialogs.length - 1] === id && close();
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -87,7 +96,8 @@ export function Dialog({
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
-      delete document.body.dataset.sheet;
+      openDialogs.splice(openDialogs.indexOf(id), 1);
+      if (!openDialogs.length) delete document.body.dataset.sheet;
     };
   }, [close]);
 
@@ -122,6 +132,8 @@ export function Dialog({
       startY = e.touches[0].clientY;
       startScroll = sheet.scrollTop;
       fromHandle = !!(e.target as HTMLElement).closest("[data-sheet-handle]");
+      // En la ventana grande el scroll es de adentro: solo se arrastra desde arriba.
+      if (wide && !fromHandle) return void (startY = Infinity);
       dragging = false;
       samples = [{ y: startY, t: e.timeStamp }];
     };
@@ -177,7 +189,7 @@ export function Dialog({
       sheet.removeEventListener("touchend", onEnd);
       sheet.removeEventListener("touchcancel", onEnd);
     };
-  }, [close]);
+  }, [close, wide]);
 
   const state = closing ? "closing" : "open";
   return createPortal(
@@ -199,7 +211,10 @@ export function Dialog({
           aria-modal="true"
           aria-label={title}
           data-state={state}
-          className="sheet relative max-h-[90dvh] w-full min-w-0 max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[28px] border border-glass/80 bg-surface p-5 pt-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-12px_rgba(30,52,84,0.35)] sm:rounded-card sm:pt-5"
+          className={cn(
+            "sheet relative w-full min-w-0 overflow-x-hidden overscroll-contain rounded-t-[28px] border border-glass/80 bg-surface p-5 pt-0 shadow-[0_-12px_40px_-12px_rgba(30,52,84,0.35)] sm:rounded-card sm:pt-5",
+            wide ? "flex h-[95dvh] max-w-6xl flex-col overflow-hidden pb-0 sm:h-[90dvh]" : "max-h-[90dvh] max-w-md overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
+          )}
           onClick={(e) => e.stopPropagation()}
         >
           <div

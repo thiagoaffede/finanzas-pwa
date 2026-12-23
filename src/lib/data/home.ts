@@ -151,7 +151,10 @@ export async function searchStoreCatalog(db: Db, store: Store, term: string, lim
   const t = term.trim();
   if (!t) return [];
   const words = t.split(/\s+/).filter((w) => w.length > 1).slice(0, 5);
-  const cond = /^\d{8,14}$/.test(t) ? eq(s.homeStoreCatalog.ean, t) : and(...words.map((w) => ilike(s.homeStoreCatalog.name, `%${w}%`)));
+  // Nombre y marca, sin importar acentos ni mayúsculas.
+  const haystack = sql`translate(lower(${s.homeStoreCatalog.name} || ' ' || coalesce(${s.homeStoreCatalog.brand}, '')), 'áàäéèëíìïóòöúùüñ', 'aaaeeeiiiooouuun')`;
+  const plain = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const cond = /^\d{8,14}$/.test(t) ? eq(s.homeStoreCatalog.ean, t) : and(...words.map((w) => sql`${haystack} like ${`%${plain(w)}%`}`));
   return db.select().from(s.homeStoreCatalog).where(and(eq(s.homeStoreCatalog.store, store), cond)).orderBy(asc(s.homeStoreCatalog.name)).limit(limit);
 }
 

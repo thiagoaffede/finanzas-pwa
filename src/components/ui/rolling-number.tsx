@@ -12,25 +12,30 @@ export function RollingNumber({
   cents,
   currency = "ARS",
   className,
+  enter = false,
 }: {
   cents: number;
   currency?: "ARS" | "USD";
   className?: string;
+  /** Que ruede desde cero al aparecer: solo para el número principal de una pantalla. */
+  enter?: boolean;
 }) {
   const text = currency === "USD" ? formatUSD(cents) : formatARS(cents);
   const chars = [...text];
   return (
     <span className={cn("num", className)}>
       <span className="sr-only">{text}</span>
-      <span aria-hidden className="roll">
+      <span aria-hidden className="roll" data-enter={enter || undefined}>
         {chars.map((c, i) => {
           const pos = chars.length - i;
           if (!/\d/.test(c)) return <span key={`c${pos}${c}`}>{c}</span>;
+          // De izquierda a derecha, cada dígito arranca apenas después que el anterior.
+          const delay = `${Math.min(i * 35, 280)}ms`;
           return (
             <span
               key={`d${pos}`}
               className="roll-digit"
-              style={{ transform: `translateY(${-Number(c) * 1.2}em)` }}
+              style={{ transform: `translateY(${-Number(c) * 1.2}em)`, transitionDelay: delay, animationDelay: delay }}
             >
               {DIGITS.map((d) => (
                 <span key={d}>{d}</span>

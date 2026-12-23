@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/ui/haptics";
+import { StretchPill } from "./stretch-pill";
 
 export interface SegmentOption<T> {
   value: T;
@@ -12,7 +13,7 @@ export interface SegmentOption<T> {
 
 /**
  * Selector segmentado de iOS: las opciones van en una cápsula y la "pastilla" de la elegida se
- * desliza con un resorte al cambiar.
+ * estira hasta la nueva al cambiar.
  */
 export function Segmented<T extends string | number | boolean>({
   options,
@@ -45,13 +46,11 @@ export function Segmented<T extends string | number | boolean>({
       )}
       style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
     >
-      <span
-        aria-hidden
-        className="absolute bottom-[3px] left-[3px] top-[3px] rounded-[9px] bg-surface shadow-[0_3px_8px_rgba(0,0,0,0.12),0_3px_1px_rgba(0,0,0,0.04)] transition-transform duration-500 ease-spring"
-        style={{
-          width: `calc((100% - 6px) / ${n})`,
-          transform: `translateX(${index * 100}%)`,
-        }}
+      <StretchPill
+        index={index}
+        count={n}
+        inset={3}
+        className="inset-y-[3px] rounded-[9px] bg-surface shadow-[0_1px_3px_rgba(0,0,0,0.14)]"
       />
       {options.map((o) => {
         const active = o.value === value;

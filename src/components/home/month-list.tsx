@@ -9,6 +9,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection, TODO_LIST } from "@/components/ui/section";
 import { Segmented } from "@/components/ui/segmented";
+import { Tick } from "@/components/ui/tick";
 import { MoneyInput } from "@/components/forms/money-input";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
@@ -364,17 +365,20 @@ function ItemRow({
   return (
     <li className="py-2.5">
       <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          aria-label={inCart ? "Sacar del carrito" : "Al carrito"}
-          className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-ink)]"
-          checked={inCart}
-          disabled={!canSave}
-          onChange={() => {
-            setInCart(!inCart);
-            onPatch(item, { status: inCart ? "pendiente" : "carrito" });
-          }}
-        />
+        <span className="relative mt-1 h-5 w-5 shrink-0">
+          <input
+            type="checkbox"
+            aria-label={inCart ? "Sacar del carrito" : "Al carrito"}
+            className="block h-5 w-5 cursor-pointer appearance-none rounded-md border border-ink-3/60 bg-surface transition-[background-color,border-color,transform] checked:border-ink checked:bg-ink active:scale-90 disabled:cursor-default disabled:opacity-60"
+            checked={inCart}
+            disabled={!canSave}
+            onChange={() => {
+              setInCart(!inCart);
+              onPatch(item, { status: inCart ? "pendiente" : "carrito" });
+            }}
+          />
+          <Tick on={inCart} className="pointer-events-none absolute inset-[3px] h-3.5 w-3.5 text-paper" />
+        </span>
         <Thumb src={product?.imageUrl} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">

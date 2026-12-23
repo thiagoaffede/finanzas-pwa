@@ -316,7 +316,7 @@ export default async function DashboardPage() {
             <>
               <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
                 <p className="text-5xl font-semibold tracking-tight">
-                  <RollingNumber cents={s.perDayCents} />
+                  <RollingNumber cents={s.perDayCents} enter />
                 </p>
                 <p className="pb-1.5 text-sm text-ink-2">
                   <RollingNumber cents={s.perWeekCents} className="font-medium text-ink" />{" "}

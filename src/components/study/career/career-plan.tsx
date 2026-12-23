@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/input";
 import { send } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
@@ -76,9 +77,7 @@ export function CareerPlan({ statuses: initial, canSave }: { statuses: Statuses;
           </div>
           <span className="num text-lg font-semibold">{pct}%</span>
         </CardHeader>
-        <div className="h-2 overflow-hidden rounded-full bg-ink/[0.06]">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-        </div>
+        <Progress value={pct / 100} />
         {summary.canTake.length > 0 && (
           <div className="mt-4">
             <p className="mb-1.5 text-xs font-medium text-ink-2">Ya las podés cursar</p>

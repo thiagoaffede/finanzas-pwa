@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, Circle, NotebookPen, Pin, PinOff, Plus, Search
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Field, Input, Select } from "@/components/ui/input";
 import { send } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
@@ -502,9 +503,7 @@ function SummaryIndex({
                     {done}/{course.blocks.length}
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${course.blocks.length ? (done / course.blocks.length) * 100 : 0}%` }} />
-                </div>
+                <Progress value={course.blocks.length ? done / course.blocks.length : 0} className="h-1.5" />
               </div>
               {error && <p className="mb-2 text-xs text-bad">{error}</p>}
               <ul className="-mx-1 mb-2">{row("general", "Resumen general de la materia", null)}</ul>

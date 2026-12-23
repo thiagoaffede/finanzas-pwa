@@ -106,26 +106,84 @@ export async function discardMailBill(db: Db, id: string) {
   return true;
 }
 
-/** Script de Google Apps Script: cada 6 horas manda los PDF de Personal a la app. */
+/**
+ * El mail de Personal no trae el PDF: trae un botón "Ver factura". Estas funciones (Apps Script) lo
+ * siguen solo dentro de personal.com.ar, así un mail trucho no puede mandar el script a otro lado.
+ */
+const DOWNLOAD_SCRIPT = `const BUSQUEDA = "facturacion@email.personal.com.ar newer_than:40d";
+
+function linkFactura(html) {
+  const enlaces = /<a\\b[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  let m;
+  while ((m = enlaces.exec(html))) {
+    const texto = m[2].replace(/<[^>]+>/g, " ").replace(/&nbsp;|\\s+/g, " ").trim();
+    if (/^ver factura$/i.test(texto)) return m[1].replace(/&amp;/g, "&").replace(/\\s/g, "");
+  }
+  return null;
+}
+
+function esDePersonal(url) {
+  return /^https:\\/\\/([a-z0-9-]+\\.)*personal\\.com\\.ar([\\/?]|$)/i.test(url);
+}
+
+function bajarFactura(url) {
+  for (let salto = 0; url && salto < 6; salto++) {
+    if (!esDePersonal(url)) {
+      console.log("Link fuera de Personal, no se abre");
+      return null;
+    }
+    const r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true });
+    const destino = r.getHeaders()["Location"] || r.getHeaders()["location"];
+    if (destino) {
+      url = destino.charAt(0) === "/" ? url.match(/^https:\\/\\/[^\\/?]+/)[0] + destino : destino;
+      continue;
+    }
+    const blob = r.getBlob();
+    const b = blob.getBytes();
+    if (b[0] === 37 && b[1] === 80 && b[2] === 68 && b[3] === 70) return blob.setName("factura-personal.pdf");
+    console.log("No llegó un PDF: " + r.getResponseCode() + " " + blob.getContentType() + " en " + url.split("?")[0]);
+    return null;
+  }
+  return null;
+}
+
+function facturasDelMail() {
+  const pdfs = [];
+  for (const hilo of GmailApp.search(BUSQUEDA, 0, 5)) {
+    for (const mensaje of hilo.getMessages()) {
+      const link = linkFactura(mensaje.getBody());
+      const pdf = link && bajarFactura(link);
+      if (pdf) pdfs.push(pdf);
+    }
+  }
+  return pdfs;
+}
+`;
+
+/** Para comprobar que el PDF se puede bajar, sin mandarlo a ningún lado. */
+export function gmailTestScript(): string {
+  return `${DOWNLOAD_SCRIPT}
+function probar() {
+  const pdfs = facturasDelMail();
+  console.log(pdfs.length ? "OK: se bajaron " + pdfs.length + " facturas en PDF" : "No se pudo bajar ninguna factura");
+}
+`;
+}
+
+/** Script de Google Apps Script: cada 6 horas baja las facturas y las manda a la app. */
 export function gmailScript(appUrl: string, token: string): string {
   return `const PILA = "${appUrl}/api/inbound/bill";
 const CLAVE = "${token}";
-
+${DOWNLOAD_SCRIPT}
 function revisarFacturas() {
-  const hilos = GmailApp.search("has:attachment filename:pdf newer_than:40d (telecom OR personal)", 0, 20);
-  for (const hilo of hilos) {
-    for (const mensaje of hilo.getMessages()) {
-      for (const pdf of mensaje.getAttachments()) {
-        if (!/\\.pdf$/i.test(pdf.getName()) || pdf.getSize() > 4 * 1024 * 1024) continue;
-        const r = UrlFetchApp.fetch(PILA, {
-          method: "post",
-          headers: { Authorization: "Bearer " + CLAVE },
-          payload: { file: pdf.copyBlob() },
-          muteHttpExceptions: true,
-        });
-        console.log(pdf.getName() + ": " + r.getResponseCode() + " " + r.getContentText());
-      }
-    }
+  for (const pdf of facturasDelMail()) {
+    const r = UrlFetchApp.fetch(PILA, {
+      method: "post",
+      headers: { Authorization: "Bearer " + CLAVE },
+      payload: { file: pdf },
+      muteHttpExceptions: true,
+    });
+    console.log(r.getResponseCode() + " " + r.getContentText());
   }
 }
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Db } from "@/lib/data/db-type";
 import { createBill, listBills } from "@/lib/data/repository";
-import { confirmMailBill, pendingMailBills, receiveBillPdf, setupBillMail, tokenMatches } from "./bill-mail";
+import { confirmMailBill, pendingMailBills, receiveBillPdf, setupBillMail, gmailScript, gmailTestScript, tokenMatches } from "./bill-mail";
 
 async function freshDb(): Promise<Db> {
   const client = new PGlite();
@@ -49,4 +49,56 @@ describe("facturas por mail", () => {
     await confirmMailBill(db, (await pendingMailBills(db))[0].id);
     expect(await listBills(db, { from: "2027-02-01" })).toMatchObject([{ provider: "PERSONAL", amountCents: 14_000_00 }]);
   }, 30_000);
+});
+
+describe("script de Gmail", () => {
+  const run = (responses: Record<string, { location?: string; body?: string }>, href: string) => {
+    const opened: string[] = [];
+    const sent: unknown[] = [];
+    const logs: string[] = [];
+    const UrlFetchApp = {
+      fetch: (url: string, opts: { method?: string }) => {
+        if (opts.method === "post") {
+          sent.push(url);
+          return { getResponseCode: () => 200, getContentText: () => "" };
+        }
+        opened.push(url);
+        const r = responses[url] ?? {};
+        const blob = { getBytes: () => [...Buffer.from(r.body ?? "")], getContentType: () => "text/html", setName: () => blob };
+        return { getHeaders: () => (r.location ? { Location: r.location } : {}), getBlob: () => blob, getResponseCode: () => 200 };
+      },
+    };
+    const body = `<a href="https://otro.example/x">Pagar factura</a><a href="${href}"><b>Ver\r\n factura</b></a>`;
+    const GmailApp = { search: () => [{ getMessages: () => [{ getBody: () => body }] }] };
+    new Function("UrlFetchApp", "GmailApp", "console", `${gmailScript("https://app.test", "clave")}\nrevisarFacturas();`)(
+      UrlFetchApp,
+      GmailApp,
+      { log: (m: string) => logs.push(m) },
+    );
+    return { opened, sent, logs };
+  };
+
+  it("sigue el botón Ver factura hasta el PDF y lo manda", () => {
+    const r = run(
+      {
+        "https://click.info.personal.com.ar/?a=1&b=2": { location: "https://tufactura.personal.com.ar/pdf" },
+        "https://tufactura.personal.com.ar/pdf": { body: "%PDF-1.4" },
+      },
+      "https://click.info.personal.com.ar/?a=1&amp;b=2",
+    );
+    expect(r.sent).toEqual(["https://app.test/api/inbound/bill"]);
+  });
+
+  it("no abre links que no sean de Personal", () => {
+    for (const href of ["https://personal.com.ar.malo.example/f", "https://malo.example/?u=personal.com.ar", "http://tufactura.personal.com.ar/f"]) {
+      expect(run({}, href).opened).toEqual([]);
+    }
+    const r = run({ "https://click.info.personal.com.ar/x": { location: "https://malo.example/f.pdf" } }, "https://click.info.personal.com.ar/x");
+    expect(r.opened).toHaveLength(1);
+    expect(r.sent).toEqual([]);
+  });
+
+  it("la prueba no manda nada", () => {
+    expect(gmailTestScript()).not.toContain("inbound");
+  });
 });

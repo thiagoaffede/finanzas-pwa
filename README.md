@@ -118,6 +118,12 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - Aviso en el inicio si pasó más de un mes sin backup.
 - Todo protegido con contraseña.
 
+## Factura de Personal por mail
+
+En **Movimientos → Factura de Personal por mail** se guarda tu número de línea y se copia un script para
+[Google Apps Script](https://script.google.com). Corre en tu Gmail cada 6 horas, manda los PDF de Personal a la app y
+ésta toma solo lo de tu línea. Queda para revisar y no se carga hasta que la confirmes. No necesita variables de entorno.
+
 ## Stack
 
 | | |

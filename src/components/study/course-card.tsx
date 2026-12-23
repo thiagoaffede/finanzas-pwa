@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Strike } from "@/components/ui/tick";
 import { send } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 import type { CoursePace } from "@/lib/study/pace";
@@ -123,7 +124,7 @@ export function CourseCard({
           if (!g.name) return <div key={gi}>{rows}</div>;
           const ok = g.blocks.filter((b) => b.status === "aprobado").length;
           return (
-            <details key={gi} open={!done} className="group rounded-xl border border-border px-3">
+            <details key={gi} open={!done} className="fold group rounded-xl border border-border px-3">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2.5 text-xs font-medium text-ink-2">
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" />
                 <span className="min-w-0 flex-1 truncate">{g.name}</span>
@@ -168,7 +169,9 @@ function BlockRow({
   return (
     <li className="flex items-center gap-2 py-2.5">
       <button type="button" className="min-w-0 flex-1 text-left" onClick={canSave ? onEdit : undefined} disabled={!canSave}>
-        <p className={cn("truncate text-sm", b.status === "aprobado" && "text-ink-3 line-through decoration-ink-3/40")}>{b.name}</p>
+        <p className={cn("truncate text-sm transition-colors duration-300", b.status === "aprobado" && "text-ink-3")}>
+          <Strike on={b.status === "aprobado"}>{b.name}</Strike>
+        </p>
         <p className="truncate text-[11px] text-ink-3">
           {b.targetDate && <span className={cn(late && "font-medium text-bad")}>{b.status === "aprobado" ? `Aprobado ${b.completedOn ? shortDate(b.completedOn) : ""}` : `Para el ${shortDate(b.targetDate)}`}</span>}
           {b.targetDate && b.detail && " · "}

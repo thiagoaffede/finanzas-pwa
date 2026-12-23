@@ -8,6 +8,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Field, Input, Select } from "@/components/ui/input";
 import { send } from "@/lib/client-api";
 import { todayAR } from "@/lib/finance/dates";
+import { Strike } from "@/components/ui/tick";
+import { cn } from "@/lib/utils";
 import type { StudyMistake } from "@/lib/study/types";
 import { shortDate } from "./format";
 
@@ -59,7 +61,9 @@ export function MistakesCard({ mistakes, courses, canSave }: { mistakes: StudyMi
   const row = (m: StudyMistake) => (
     <li key={m.id} className="flex items-start gap-2 py-2.5">
       <div className="min-w-0 flex-1">
-        <p className={m.fixed ? "text-sm text-ink-3 line-through decoration-ink-3/40" : "text-sm"}>{m.description}</p>
+        <p className={cn("text-sm transition-colors duration-300", m.fixed && "text-ink-3")}>
+          <Strike on={m.fixed}>{m.description}</Strike>
+        </p>
         <p className="text-[11px] text-ink-3">
           {shortDate(m.date)}
           {m.courseId && ` · ${courseName.get(m.courseId) ?? ""}`}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Pencil, Star, Trash2, Undo2 } from "lucide-react";
+import { Strike, Tick } from "@/components/ui/tick";
 import { SwipeRow } from "@/components/ui/swipe-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -31,6 +32,8 @@ export function TaskRow({ task, courses, today, canSave, compact = false }: { ta
   const router = useRouter();
   const [t, setT] = useState(task);
   const [seen, setSeen] = useState(task);
+  // Recién marcada como importante: la estrella salta (no al cargar la lista).
+  const [starred, setStarred] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (seen !== task) {
@@ -83,14 +86,16 @@ export function TaskRow({ task, courses, today, canSave, compact = false }: { ta
             disabled={!canSave}
             onClick={() => patch({ done: !t.done })}
             className={cn(
-              "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+              "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-[color,background-color,border-color,transform] active:scale-90",
               t.done ? "border-good bg-good text-white" : "border-border bg-surface hover:border-accent",
             )}
           >
-            {t.done && <Check className="h-3.5 w-3.5" />}
+            <Tick on={t.done} className="h-3.5 w-3.5" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className={cn(compact ? "text-xs" : "text-sm", "break-words", t.done && "text-ink-3 line-through decoration-ink-3/40")}>{t.title}</p>
+            <p className={cn(compact ? "text-xs" : "text-sm", "break-words transition-colors duration-300", t.done && "text-ink-3")}>
+              <Strike on={t.done}>{t.title}</Strike>
+            </p>
             {(meta.length > 0 || due) && (
               <p className="text-[11px] text-ink-3">
                 {meta.join(" · ")}
@@ -109,10 +114,13 @@ export function TaskRow({ task, courses, today, canSave, compact = false }: { ta
             aria-label={t.important ? "Quitar importante" : "Marcar importante"}
             aria-pressed={t.important}
             disabled={!canSave}
-            onClick={() => patch({ important: !t.important })}
+            onClick={() => {
+              setStarred(!t.important);
+              patch({ important: !t.important });
+            }}
             className="rounded p-1 hover:bg-surface-muted"
           >
-            <Star className={cn("h-3.5 w-3.5", t.important ? "fill-warn text-warn" : "text-ink-3")} />
+            <Star className={cn("h-3.5 w-3.5", t.important ? "fill-warn text-warn" : "text-ink-3", starred && "animate-bump")} />
           </button>
           {canSave && (
             <button type="button" aria-label="Editar tarea" onClick={() => setEditing(true)} className="rounded p-1 text-ink-3 hover:bg-surface-muted">

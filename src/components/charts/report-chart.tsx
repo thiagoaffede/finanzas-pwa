@@ -1,6 +1,7 @@
 "use client";
 
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LINE_MOTION } from "./motion";
 import { formatARS } from "@/lib/finance/money";
 
 export interface ReportPoint {
@@ -40,9 +41,9 @@ export function ReportChart({ data, height = 260 }: { data: ReportPoint[]; heigh
           <YAxis tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-ink-3)" }} width={44} />
           <Tooltip content={<TooltipBox />} />
           <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: "var(--color-ink-2)" }} />
-          <Line dataKey="ingresosReales" name="Ingresos (pesos de hoy)" stroke="var(--color-series-1)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
-          <Line dataKey="gastosReales" name="Gastos (pesos de hoy)" stroke="var(--color-series-2)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
-          <Line dataKey="ingresos" name="Ingresos (como entraron)" stroke="var(--color-ink-3)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} type="monotone" />
+          <Line {...LINE_MOTION} dataKey="ingresosReales" name="Ingresos (pesos de hoy)" stroke="var(--color-series-1)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
+          <Line {...LINE_MOTION} dataKey="gastosReales" name="Gastos (pesos de hoy)" stroke="var(--color-series-2)" strokeWidth={2} dot={{ r: 3 }} type="monotone" />
+          <Line {...LINE_MOTION} dataKey="ingresos" name="Ingresos (como entraron)" stroke="var(--color-ink-3)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} type="monotone" />
         </LineChart>
       </ResponsiveContainer>
     </div>

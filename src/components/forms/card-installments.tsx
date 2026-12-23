@@ -143,9 +143,7 @@ export function CardInstallments({
             {byMonth.map((x) => (
               <li key={x.month} className="grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-2 text-xs">
                 <span className="text-ink-3">{monthLabel(x.month)}</span>
-                <div className="h-2 overflow-hidden rounded-full bg-surface-muted">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${(x.cents / max) * 100}%` }} />
-                </div>
+                <Progress value={x.cents / max} />
                 <span className={`num text-right ${x.cents ? "font-medium" : "text-ink-3"}`}>{formatARS(x.cents)}</span>
               </li>
             ))}

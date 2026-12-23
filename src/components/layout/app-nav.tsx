@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Settings } from "lucide-react";
 import { PilaMark } from "@/components/brand/pila-mark";
+import { StretchPill } from "@/components/ui/stretch-pill";
 import { cn } from "@/lib/utils";
 import { useLargeTitle } from "@/lib/ui/large-title";
 import { MORE_ITEM, NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "./nav-items";
@@ -18,6 +19,8 @@ function currentItem(pathname: string): NavItem | null {
   return [...NAV_ITEMS, SETTINGS_ITEM, MORE_ITEM].find((i) => isActive(pathname, i.href)) ?? null;
 }
 
+const RAIL_ACTIVE = "inset-x-0 rounded-2xl bg-ink/[0.07] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)]";
+
 /** Ícono de la barra lateral, con el nombre al pasar el mouse. */
 function RailLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
@@ -28,7 +31,7 @@ function RailLink({ item, active }: { item: NavItem; active: boolean }) {
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex h-12 w-12 items-center justify-center rounded-2xl text-ink-2 transition-colors hover:bg-ink/[0.05] hover:text-ink",
-        active && "bg-ink/[0.07] text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)]",
+        active && "text-ink",
       )}
     >
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
@@ -52,13 +55,23 @@ export function Sidebar() {
         >
           <PilaMark className="h-14 w-14" />
         </Link>
-        <nav className="flex flex-col items-center gap-1.5">
+        <nav className="relative flex flex-col items-center gap-1.5">
+          <StretchPill
+            axis="y"
+            gap={6}
+            count={NAV_ITEMS.length}
+            index={NAV_ITEMS.findIndex((i) => isActive(pathname, i.href))}
+            className={RAIL_ACTIVE}
+          />
           {NAV_ITEMS.map((item) => (
             <RailLink key={item.href} item={item} active={isActive(pathname, item.href)} />
           ))}
         </nav>
         <div className="mt-auto flex flex-col items-center gap-1.5">
-          <RailLink item={SETTINGS_ITEM} active={isActive(pathname, SETTINGS_ITEM.href)} />
+          <div className="relative">
+            <StretchPill axis="y" count={1} index={isActive(pathname, SETTINGS_ITEM.href) ? 0 : -1} className={RAIL_ACTIVE} />
+            <RailLink item={SETTINGS_ITEM} active={isActive(pathname, SETTINGS_ITEM.href)} />
+          </div>
           <button
             type="button"
             aria-label="Salir"
@@ -120,19 +133,28 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
 /** Barra de abajo del celu: flotante, como en una app. */
 export function BottomNav() {
   const pathname = usePathname();
+  const items = [...NAV_ITEMS.filter((i) => i.bottom), MORE_ITEM];
+  // Lo que no está en la barra (Hogar, Reporte, Configuración…) se encuentra en "Más".
+  const found = items.findIndex((i) => isActive(pathname, i.href));
+  const inMore = [...NAV_ITEMS, SETTINGS_ITEM].some((i) => isActive(pathname, i.href));
+  const current = found >= 0 ? found : inMore ? items.length - 1 : -1;
   return (
     <nav
       aria-label="Secciones"
       className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] select-none lg:hidden"
     >
-      <ul className="glass-bar mx-auto grid max-w-lg grid-cols-6 rounded-[26px] px-1 py-1.5">
-        {[...NAV_ITEMS.filter((i) => i.bottom), MORE_ITEM].map(({ href, short, icon: Icon }) => {
-          const active =
-            href === MORE_ITEM.href
-              ? isActive(pathname, href) || [...NAV_ITEMS.filter((i) => !i.bottom), SETTINGS_ITEM].some((i) => isActive(pathname, i.href))
-              : isActive(pathname, href);
+      <ul className="glass-bar relative mx-auto grid max-w-lg grid-cols-6 rounded-[26px] px-1 py-1.5">
+        <StretchPill
+          index={current}
+          count={items.length}
+          inset={4}
+          size={44}
+          className="top-3 h-8 rounded-full bg-ink shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]"
+        />
+        {items.map(({ href, short, icon: Icon }, i) => {
+          const active = i === current;
           return (
-            <li key={href}>
+            <li key={href} className="relative">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
@@ -143,8 +165,8 @@ export function BottomNav() {
               >
                 <span
                   className={cn(
-                    "flex h-8 w-11 items-center justify-center rounded-full transition-colors",
-                    active && "bg-ink text-paper shadow-[0_6px_14px_-6px_rgba(17,26,44,0.7)]",
+                    "flex h-8 w-11 items-center justify-center rounded-full transition-colors duration-200",
+                    active && "text-paper",
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={active ? 1.9 : 1.6} />

@@ -9,6 +9,7 @@ import { BillsList, NewBillForm } from "@/components/forms/bills-list";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { ImportStatement } from "@/components/forms/import-statement";
 import { MercadoPagoCard } from "@/components/forms/mercadopago-card";
+import { BillMailCard } from "@/components/forms/bill-mail-card";
 import { DemoNotice } from "@/components/dashboard/demo-notice";
 import { filterMovements, loadFinanceContext, toTxView } from "@/lib/data/context";
 import { categoryHistory, searchTransactions, type MovementFilters } from "@/lib/data/repository";
@@ -92,6 +93,7 @@ export default async function MovimientosPage({ searchParams }: { searchParams: 
           <BillsList bills={ctx.bills} today={ctx.today} anomalies={anomalies} canSave={!ctx.demo} accounts={pesoAccounts} />
         </Card>
         <div className="space-y-4">
+          {!ctx.demo && <BillMailCard />}
           <DocumentUpload kind="bill" canSave={!ctx.demo} />
           <ImportStatement accounts={ctx.accounts.filter((a) => a.currency !== "USD" && a.kind !== "plazo_fijo").map(({ id, name, kind }) => ({ id, name, kind }))} canSave={!ctx.demo} />
           <NewBillForm canSave={!ctx.demo} today={ctx.today} />

@@ -72,6 +72,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/api/health" ||
     // El cron se autentica con CRON_SECRET (ver la ruta), no con la cookie.
     pathname.startsWith("/api/cron/") ||
+    // El script de Gmail se autentica con su propia clave (ver la ruta).
+    pathname === "/api/inbound/bill" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
     // Imágenes de arranque de iPhone: las pide el sistema al instalar, a veces sin la sesión.

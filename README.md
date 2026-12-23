@@ -55,6 +55,7 @@ Se instala en el celu y en la compu como una app (PWA) y funciona sin conexión.
 - **Buscador y filtros**: buscá "Coto" o "Netflix" en todos los meses y filtrá por mes, cuenta, categoría o tipo.
 - **Categoría automática**: aprende de lo que ya cargaste y reconoce comercios conocidos (YPF, Netflix, farmacia…).
 - **Foto del ticket** en cada gasto (foto o PDF), para verla después.
+- **Mercado Pago**: con `MP_ACCESS_TOKEN` (Access Token de producción de una aplicación de [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app)) trae tus movimientos una vez por día o cuando tocás Actualizar. Quedan para revisar en Movimientos y recién ahí entran en tus cuentas.
 - **Importar resumen o extracto**: el CSV o PDF de la tarjeta, el banco o Mercado Pago; marca los repetidos y las cuotas de compras anteriores, y revisás todo antes de cargarlo.
 - **Modo oscuro**: automático según el celu o la compu, o elegido en Configuración.
 

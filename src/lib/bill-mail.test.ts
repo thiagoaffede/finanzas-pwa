@@ -38,7 +38,7 @@ describe("facturas por mail", () => {
 
     await createBill(db, { provider: "OTRO", providerLabel: "Personal", billingPeriod: "2027-01", dueDate: "2027-01-10", amountCents: 1_000_00, status: "pending" });
     const [p] = await pendingMailBills(db);
-    expect(p.existing).toEqual({ amountCents: 1_000_00, paid: false });
+    expect(p.existing).toEqual({ label: "Personal", amountCents: 1_000_00, paid: false });
     await confirmMailBill(db, p.id);
     const bills = await listBills(db, { from: "2027-01-01" });
     expect(bills).toHaveLength(1);
@@ -50,10 +50,24 @@ describe("facturas por mail", () => {
     expect(await listBills(db, { from: "2027-02-01" })).toMatchObject([{ provider: "PERSONAL", amountCents: 14_000_00 }]);
   }, 30_000);
 
+  it("usa el fijo «Linea Movil» y no toca un préstamo personal", async () => {
+    const db = await freshDb();
+    const config = await setupBillMail(db, "2914000002");
+    const base = { provider: "OTRO" as const, billingPeriod: "2027-01", dueDate: "2027-01-03", status: "pending" as const };
+    await createBill(db, { ...base, providerLabel: "Préstamo personal", amountCents: 55_000_00, recurring: true });
+    await createBill(db, { ...base, providerLabel: "Linea Movil", amountCents: 14_000_00, recurring: true });
+    await receiveBillPdf(db, config, pdf(1, "01"));
+    await confirmMailBill(db, (await pendingMailBills(db))[0].id);
+    const bills = await listBills(db, { from: "2027-01-01" });
+    expect(bills).toHaveLength(2);
+    expect(bills.find((b) => b.providerLabel === "Linea Movil")).toMatchObject({ dueDate: "2027-01-05", recurring: true });
+    expect(bills.find((b) => b.providerLabel === "Préstamo personal")?.amountCents).toBe(55_000_00);
+  }, 30_000);
+
   it("BVC: queda con su segundo vencimiento y reemplaza el fijo de ese mes", async () => {
     const db = await freshDb();
     const config = await setupBillMail(db, "2914000002");
-    await createBill(db, { provider: "OTRO", providerLabel: "Internet BVC", billingPeriod: "2026-12", dueDate: "2026-12-10", amountCents: 30_000_00, status: "pending", recurring: true });
+    await createBill(db, { provider: "OTRO", providerLabel: "Internet", billingPeriod: "2026-12", dueDate: "2026-12-10", amountCents: 30_000_00, status: "pending", recurring: true });
     const file = { name: "FB-0002-00000001.PDF", data: new Uint8Array([1]), text: "13/12/26 $35180.01\n23/12/26 $ 35180.01\nBVNET S.A" };
     expect((await receiveBillPdf(db, config, file)).status).toBe("new");
     await confirmMailBill(db, (await pendingMailBills(db))[0].id);

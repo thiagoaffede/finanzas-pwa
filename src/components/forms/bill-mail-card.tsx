@@ -12,7 +12,7 @@ import { dateLabel } from "@/lib/labels";
 import { send } from "@/lib/client-api";
 import { toast } from "@/lib/ui/toast";
 
-type Pending = { id: string; provider: "PERSONAL" | "BVC"; amountCents: number; totalCents: number | null; dueDate: string; secondDueDate: string | null; existing: { amountCents: number; paid: boolean } | null };
+type Pending = { id: string; provider: "PERSONAL" | "BVC"; amountCents: number; totalCents: number | null; dueDate: string; secondDueDate: string | null; existing: { label: string; amountCents: number; paid: boolean } | null };
 type Data = { line: string | null; lastSeenAt: string | null; script: string | null; pending: Pending[] };
 
 const fetchData = (): Promise<Data | null> => fetch("/api/bill-mail").then((r) => (r.ok ? r.json() : null), () => null);
@@ -79,9 +79,9 @@ export function BillMailCard() {
             {p.totalCents ? `La factura completa es de ${formatARS(p.totalCents)}. ` : ""}
             {p.secondDueDate ? `Segundo vencimiento: ${dateLabel(p.secondDueDate)}. ` : ""}
             {p.existing?.paid
-              ? `Ese mes ya figura pagado (${formatARS(p.existing.amountCents)}): no se cambia.`
+              ? `«${p.existing.label}» de ese mes ya figura pagado (${formatARS(p.existing.amountCents)}): no se cambia.`
               : p.existing
-                ? `Reemplaza los ${formatARS(p.existing.amountCents)} que ya tenías cargados ese mes.`
+                ? `Actualiza «${p.existing.label}», que tenías en ${formatARS(p.existing.amountCents)}.`
                 : ""}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">

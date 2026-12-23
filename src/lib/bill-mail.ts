@@ -128,23 +128,38 @@ function esDePersonal(url) {
 }
 
 function bajarFactura(url) {
-  for (let salto = 0; url && salto < 6; salto++) {
+  const cookies = [];
+  for (let salto = 0; url && salto < 8; salto++) {
     if (!esDePersonal(url)) {
       console.log("Link fuera de Personal, no se abre");
       return null;
     }
-    const r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true });
-    const destino = r.getHeaders()["Location"] || r.getHeaders()["location"];
-    if (destino) {
-      url = destino.charAt(0) === "/" ? url.match(/^https:\\/\\/[^\\/?]+/)[0] + destino : destino;
-      continue;
+    const r = UrlFetchApp.fetch(url, {
+      followRedirects: false,
+      muteHttpExceptions: true,
+      headers: cookies.length ? { Cookie: cookies.join("; ") } : {},
+    });
+    const cabeceras = r.getAllHeaders();
+    [].concat(cabeceras["Set-Cookie"] || []).forEach((c) => cookies.push(c.split(";")[0]));
+    let destino = cabeceras["Location"] || cabeceras["location"];
+    if (!destino) {
+      const blob = r.getBlob();
+      const b = blob.getBytes();
+      if (b[0] === 37 && b[1] === 80 && b[2] === 68 && b[3] === 70) return blob.setName("factura-personal.pdf");
+      // La página "Descargando..." salta al PDF desde su propio código.
+      const pagina = blob.getDataAsString();
+      const salta = /location\\.(?:replace|assign)\\(\\s*["']([^"']+)["']/.exec(pagina);
+      if (!salta) {
+        ultimaPagina = pagina;
+        console.log("No llegó un PDF: " + r.getResponseCode() + " " + blob.getContentType() + " en " + url.split("?")[0]);
+        return null;
+      }
+      destino = salta[1].replace(/\\\\\\//g, "/").replace(/&amp;/g, "&");
     }
-    const blob = r.getBlob();
-    const b = blob.getBytes();
-    if (b[0] === 37 && b[1] === 80 && b[2] === 68 && b[3] === 70) return blob.setName("factura-personal.pdf");
-    ultimaPagina = blob.getDataAsString ? blob.getDataAsString() : "";
-    console.log("No llegó un PDF: " + r.getResponseCode() + " " + blob.getContentType() + " en " + url.split("?")[0]);
-    return null;
+    if (destino.indexOf("//") === 0) destino = "https:" + destino;
+    else if (destino.charAt(0) === "/") destino = url.match(/^https:\\/\\/[^\\/?]+/)[0] + destino;
+    else if (!/^[a-z]+:/i.test(destino)) destino = url.split("?")[0].replace(/[^\\/]*$/, "") + destino;
+    url = destino;
   }
   return null;
 }

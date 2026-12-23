@@ -64,8 +64,13 @@ describe("script de Gmail", () => {
         }
         opened.push(url);
         const r = responses[url] ?? {};
-        const blob = { getBytes: () => [...Buffer.from(r.body ?? "")], getContentType: () => "text/html", setName: () => blob };
-        return { getHeaders: () => (r.location ? { Location: r.location } : {}), getBlob: () => blob, getResponseCode: () => 200 };
+        const blob = {
+          getBytes: () => [...Buffer.from(r.body ?? "")],
+          getDataAsString: () => r.body ?? "",
+          getContentType: () => "text/html",
+          setName: () => blob,
+        };
+        return { getAllHeaders: () => (r.location ? { Location: r.location } : {}), getBlob: () => blob, getResponseCode: () => 200 };
       },
     };
     const body = `<a href="https://otro.example/x">Pagar factura</a><a href="${href}"><b>Ver\r\n factura</b></a>`;
@@ -87,6 +92,20 @@ describe("script de Gmail", () => {
       "https://click.info.personal.com.ar/?a=1&amp;b=2",
     );
     expect(r.sent).toEqual(["https://app.test/api/inbound/bill"]);
+  });
+
+  it("sigue el salto de la página Descargando", () => {
+    const r = run(
+      {
+        "https://click.info.personal.com.ar/x": { location: "https://tufactura.personal.com.ar/facdigital-web/Consulta?q=1" },
+        "https://tufactura.personal.com.ar/facdigital-web/Consulta?q=1": {
+          body: `<script>location.replace("https://tufactura.personal.com.ar/facdigital-web/ConsultaPersonal?a=1&b=2%3d");</script>`,
+        },
+        "https://tufactura.personal.com.ar/facdigital-web/ConsultaPersonal?a=1&b=2%3d": { body: "%PDF-1.4" },
+      },
+      "https://click.info.personal.com.ar/x",
+    );
+    expect(r.sent).toHaveLength(1);
   });
 
   it("no abre links que no sean de Personal", () => {

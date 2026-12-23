@@ -3,7 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import * as s from "@/lib/db/schema";
 import type { Db } from "@/lib/data/db-type";
 import { createBill, createDocument, listBills, updateBill, updateDocument } from "@/lib/data/repository";
-import { parsePhoneBill, phoneDigits, type PhoneBill } from "@/lib/parsers/phone-bill";
+import { parseMailBill, type MailBill } from "@/lib/parsers/mail-bill";
+import { phoneDigits } from "@/lib/parsers/phone-bill";
 
 /**
  * Facturas que llegan por mail: un script en el Gmail de la persona manda los PDF a
@@ -53,33 +54,38 @@ async function mailDocuments(db: Db) {
     .orderBy(desc(s.documents.createdAt));
 }
 
-export type Received = { status: "new"; bill: PhoneBill } | { status: "duplicate" } | { status: "ignored" };
+export type Received = { status: "new"; bill: MailBill } | { status: "duplicate" } | { status: "ignored" };
 
 export async function receiveBillPdf(db: Db, config: BillMailConfig, file: { name: string; data: Uint8Array; text: string }): Promise<Received> {
   await saveConfig(db, { ...config, lastSeenAt: new Date().toISOString() });
-  const bill = parsePhoneBill(file.text, config.line);
+  const bill = parseMailBill(file.text, file.name, config.line);
   if (!bill) return { status: "ignored" };
   // Incluye las descartadas: no vuelven a aparecer.
   const known = await mailDocuments(db);
-  if (known.some((d) => (d.data as PhoneBill | null)?.invoiceNumber === bill.invoiceNumber)) return { status: "duplicate" };
+  if (known.some((d) => (d.data as MailBill | null)?.invoiceNumber === bill.invoiceNumber)) return { status: "duplicate" };
   const id = await createDocument(db, { kind: "bill", mimeType: "application/pdf", fileName: file.name, data: file.data });
   await updateDocument(db, id, { status: "parsed", method: METHOD, extractedJson: bill });
   return { status: "new", bill };
 }
 
-/** El vencimiento de Personal que ya esté cargado para ese mes (a mano o como gasto fijo). */
-async function sameMonthBill(db: Db, dueDate: string) {
+const NAMES = {
+  PERSONAL: { label: "Personal", match: /\bpersonal\b/i },
+  BVC: { label: "BVC (internet)", match: /\b(bvc|bvnet)\b/i },
+};
+
+/** El vencimiento de esa empresa que ya esté cargado para ese mes (a mano o como gasto fijo). */
+async function sameMonthBill(db: Db, { provider, dueDate }: MailBill) {
   const month = dueDate.slice(0, 7);
   const rows = await listBills(db, { from: `${month}-01` });
-  return rows.find((b) => b.dueDate.startsWith(month) && (b.provider === "PERSONAL" || /\bpersonal\b/i.test(b.providerLabel ?? ""))) ?? null;
+  return rows.find((b) => b.dueDate.startsWith(month) && (b.provider === provider || NAMES[provider].match.test(b.providerLabel ?? ""))) ?? null;
 }
 
 export async function pendingMailBills(db: Db) {
   const docs = (await mailDocuments(db)).filter((d) => d.status === "parsed");
   return Promise.all(
     docs.map(async (d) => {
-      const bill = d.data as PhoneBill;
-      const found = await sameMonthBill(db, bill.dueDate);
+      const bill = d.data as MailBill;
+      const found = await sameMonthBill(db, bill);
       return { id: d.id, ...bill, existing: found ? { amountCents: found.amountCents, paid: found.status === "paid" } : null };
     }),
   );
@@ -88,11 +94,12 @@ export async function pendingMailBills(db: Db) {
 export async function confirmMailBill(db: Db, id: string) {
   const doc = (await mailDocuments(db)).find((d) => d.id === id && d.status === "parsed");
   if (!doc) return null;
-  const bill = doc.data as PhoneBill;
-  const found = await sameMonthBill(db, bill.dueDate);
-  const values = { amountCents: bill.lineCents, dueDate: bill.dueDate, issueDate: bill.issueDate, sourceDocumentId: id };
+  const bill = doc.data as MailBill;
+  const found = await sameMonthBill(db, bill);
+  const { amountCents, dueDate, secondDueDate, issueDate, provider } = bill;
+  const values = { amountCents, dueDate, secondDueDate, issueDate, sourceDocumentId: id };
   if (!found) {
-    return createBill(db, { ...values, provider: "PERSONAL", providerLabel: "Personal", billingPeriod: bill.dueDate.slice(0, 7), status: "pending" });
+    return createBill(db, { ...values, provider, providerLabel: NAMES[provider].label, billingPeriod: dueDate.slice(0, 7), status: "pending" });
   }
   await updateDocument(db, id, { status: "confirmed" });
   // Lo ya pagado no se toca.
@@ -110,7 +117,8 @@ export async function discardMailBill(db: Db, id: string) {
  * El mail de Personal no trae el PDF: trae un botón "Ver factura". Estas funciones (Apps Script) lo
  * siguen solo dentro de personal.com.ar, así un mail trucho no puede mandar el script a otro lado.
  */
-const DOWNLOAD_SCRIPT = `const BUSQUEDA = "facturacion@email.personal.com.ar newer_than:40d";
+const DOWNLOAD_SCRIPT = `const PERSONAL = "facturacion@email.personal.com.ar newer_than:40d";
+const BVC = "bvnet@bvconline.com.ar has:attachment newer_than:40d";
 let ultimaPagina = "";
 
 function linkFactura(html) {
@@ -164,14 +172,27 @@ function bajarFactura(url) {
   return null;
 }
 
+function adjuntos(mensaje) {
+  return mensaje.getAttachments().filter((a) => /\\.pdf$/i.test(a.getName()) && a.getSize() < 4 * 1024 * 1024);
+}
+
+// Personal manda un botón; BVC adjunta el PDF.
 function facturasDelMail(yaEnviados) {
   const pdfs = [];
-  for (const hilo of GmailApp.search(BUSQUEDA, 0, 5)) {
-    for (const mensaje of hilo.getMessages()) {
-      if (yaEnviados && yaEnviados.getProperty(mensaje.getId())) continue;
+  const fuentes = [
+    [PERSONAL, (mensaje) => {
       const link = linkFactura(mensaje.getBody());
       const pdf = link && bajarFactura(link);
-      if (pdf) pdfs.push({ pdf, id: mensaje.getId() });
+      return pdf ? [pdf] : [];
+    }],
+    [BVC, adjuntos],
+  ];
+  for (const [busqueda, sacar] of fuentes) {
+    for (const hilo of GmailApp.search(busqueda, 0, 5)) {
+      for (const mensaje of hilo.getMessages()) {
+        if (yaEnviados && yaEnviados.getProperty(mensaje.getId())) continue;
+        for (const pdf of sacar(mensaje)) pdfs.push({ pdf, id: mensaje.getId() });
+      }
     }
   }
   return pdfs;
@@ -201,6 +222,14 @@ ${DOWNLOAD_SCRIPT}`;
 export function gmailScript(appUrl: string, token: string): string {
   return `const PILA = "${appUrl}/api/inbound/bill";
 const CLAVE = "${token}";
+
+// Va primera: es la que Apps Script ejecuta si no se elige otra.
+function instalar() {
+  ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("revisarFacturas").timeBased().everyHours(1).create();
+  revisarFacturas();
+}
+
 ${DOWNLOAD_SCRIPT}
 function revisarFacturas() {
   // Los mails ya entregados no se vuelven a bajar.
@@ -215,12 +244,6 @@ function revisarFacturas() {
     console.log(r.getResponseCode() + " " + r.getContentText());
     if (/"status":"(new|duplicate)"/.test(r.getContentText())) enviados.setProperty(id, "1");
   }
-}
-
-function instalar() {
-  ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("revisarFacturas").timeBased().everyHours(1).create();
-  revisarFacturas();
 }
 `;
 }

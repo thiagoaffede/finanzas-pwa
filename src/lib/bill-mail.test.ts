@@ -49,6 +49,16 @@ describe("facturas por mail", () => {
     await confirmMailBill(db, (await pendingMailBills(db))[0].id);
     expect(await listBills(db, { from: "2027-02-01" })).toMatchObject([{ provider: "PERSONAL", amountCents: 14_000_00 }]);
   }, 30_000);
+
+  it("BVC: queda con su segundo vencimiento y reemplaza el fijo de ese mes", async () => {
+    const db = await freshDb();
+    const config = await setupBillMail(db, "2914000002");
+    await createBill(db, { provider: "OTRO", providerLabel: "Internet BVC", billingPeriod: "2026-12", dueDate: "2026-12-10", amountCents: 30_000_00, status: "pending", recurring: true });
+    const file = { name: "FB-0002-00000001.PDF", data: new Uint8Array([1]), text: "13/12/26 $35180.01\n23/12/26 $ 35180.01\nBVNET S.A" };
+    expect((await receiveBillPdf(db, config, file)).status).toBe("new");
+    await confirmMailBill(db, (await pendingMailBills(db))[0].id);
+    expect(await listBills(db, { from: "2026-12-01" })).toMatchObject([{ amountCents: 35_180_01, secondDueDate: "2026-12-23", recurring: true }]);
+  }, 30_000);
 });
 
 describe("script de Gmail", () => {
@@ -74,7 +84,7 @@ describe("script de Gmail", () => {
       },
     };
     const body = `<a href="https://otro.example/x">Pagar factura</a><a href="${href}"><b>Ver\r\n factura</b></a>`;
-    const GmailApp = { search: () => [{ getMessages: () => [{ getBody: () => body, getId: () => "m1" }] }] };
+    const GmailApp = { search: (q: string) => !q.startsWith("facturacion") ? [] : [{ getMessages: () => [{ getBody: () => body, getId: () => "m1" }] }] };
     const saved = new Map<string, string>();
     const PropertiesService = {
       getScriptProperties: () => ({ getProperty: (k: string) => saved.get(k), setProperty: (k: string, v: string) => saved.set(k, v) }),
@@ -121,6 +131,27 @@ describe("script de Gmail", () => {
     const r = run({ "https://click.info.personal.com.ar/x": { location: "https://malo.example/f.pdf" } }, "https://click.info.personal.com.ar/x");
     expect(r.opened.filter((u) => u.includes("malo"))).toEqual([]);
     expect(r.sent).toEqual([]);
+  });
+
+  it("manda el PDF adjunto de BVC", () => {
+    const sent: unknown[] = [];
+    const pdf = { getName: () => "FB-0002-00000001.PDF", getSize: () => 100 };
+    const mensaje = { getId: () => "b1", getAttachments: () => [pdf] };
+    const GmailApp = { search: (q: string) => (q.startsWith("bvnet") ? [{ getMessages: () => [mensaje] }] : []) };
+    const UrlFetchApp = {
+      fetch: (_url: string, opts: { payload: { file: unknown } }) => {
+        sent.push(opts.payload.file);
+        return { getResponseCode: () => 200, getContentText: () => '{"status":"new"}' };
+      },
+    };
+    const PropertiesService = { getScriptProperties: () => ({ getProperty: () => null, setProperty: () => {} }) };
+    new Function("UrlFetchApp", "GmailApp", "console", "PropertiesService", `${gmailScript("https://app.test", "clave")}\nrevisarFacturas();`)(
+      UrlFetchApp,
+      GmailApp,
+      { log: () => {} },
+      PropertiesService,
+    );
+    expect(sent).toEqual([pdf]);
   });
 
   it("la prueba no manda nada", () => {
